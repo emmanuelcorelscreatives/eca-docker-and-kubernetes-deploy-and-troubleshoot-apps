@@ -1,0 +1,80 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Deploy the Data Service
+Resource: k8s/postgres.yaml
+Purpose: Runnable single-replica PostgreSQL Deployment and internal Service for an existing claim and Secret.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_DB
+              value: appdb
+            - name: POSTGRES_USER
+              value: appuser
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/db/POSTGRES_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: db-password
+              mountPath: /run/secrets/db
+              readOnly: true
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, appuser, -d, appdb]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, appuser, -d, appdb]
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, appuser, -d, appdb]
+            periodSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+        - name: db-password
+          secret:
+            secretName: postgres-auth
+            items:
+              - key: POSTGRES_PASSWORD
+                path: POSTGRES_PASSWORD
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+
+Verified course plan date: 2026-10-25

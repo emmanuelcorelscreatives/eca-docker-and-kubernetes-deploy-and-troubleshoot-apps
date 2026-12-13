@@ -1,0 +1,25 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Rolling Update Strategy
+Resource: Rolling-update lab commands
+Purpose: Repeatable command sequence and the single-file edit used in the demonstration.
+
+Save the supplied manifest as rolling-demo.yaml.
+
+kubectl apply -f rolling-demo.yaml
+kubectl rollout status deployment/rolling-demo -n rollout-lab --timeout=120s
+kubectl get deployment,replicasets,pods -n rollout-lab -l app=rolling-demo
+
+Leave these running in separate terminals:
+kubectl get replicasets -n rollout-lab -l app=rolling-demo --watch
+kubectl get deployment rolling-demo -n rollout-lab --watch
+
+In rolling-demo.yaml, change only lesson-revision: "1" to lesson-revision: "2" and save. In a third terminal:
+kubectl apply -f rolling-demo.yaml
+
+Stop the watches with Control-C, then check:
+kubectl rollout status deployment/rolling-demo -n rollout-lab --timeout=120s
+kubectl get deployment,replicasets,pods -n rollout-lab -l app=rolling-demo
+
+If progress stops:
+kubectl describe deployment rolling-demo -n rollout-lab
+
+Verified course plan date: 2026-10-25

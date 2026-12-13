@@ -1,0 +1,28 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 10: Troubleshoot a Seeded Incident
+Resource: incident-timeline.txt
+Purpose: Record observed times, evidence, the minimal change, and the repeated user-facing check.
+
+Cluster context: ____________________
+Namespace and affected route: ____________________
+
+Time and timezone: ____________________
+Observation — reported symptom and first reproduced request: ____________________
+Exact command, outcome, and saved output location: ____________________
+
+Time and timezone: ____________________
+Observation — workload state, Pod labels, Service selector, and EndpointSlices: ____________________
+Commands and before-file names: ____________________
+Diagnosis supported by those observations: ____________________
+
+Time and timezone: ____________________
+Change — exact field and old-to-new value: ____________________
+Manifest, reviewed diff, and apply command: ____________________
+
+Time and timezone: ____________________
+Verification — repeat the original request and record the actual response: ____________________
+Endpoint and workload checks; after-file names: ____________________
+Outstanding failure, if any: ____________________
+
+If the outage start was not measured, distinguish it from the first observed failure. Review live-object files and logs before sharing them.
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,7 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Deploy the Data Service
+Resource: Application connection check
+Purpose: Map the supplied application's existing database settings to the running lab service without assuming its configuration keys.
+
+Confirm the supplied app supports PostgreSQL before using this example. In its existing configuration, set the database host to postgres, port to 5432, database to appdb, and user to appuser. Reference postgres-auth, key POSTGRES_PASSWORD, using the form the app already accepts; do not copy the password into a manifest. Apply the app's existing Deployment manifest, check its rollout, and repeat its established user-path test. A successful psql client test establishes database access, not application success. This example uses the image's bootstrap user for a local lab; choose an appropriately limited application database role for a real deployment.
+
+Verified course plan date: 2026-10-25

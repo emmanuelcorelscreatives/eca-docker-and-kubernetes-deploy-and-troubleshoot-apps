@@ -1,0 +1,31 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Apply, Inspect and Diff
+Resource: ConfigMap review exercise
+Purpose: A repeatable manifest and command sequence for practicing the review loop.
+
+Create k8s/app-settings-review.yaml:
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-settings-review
+  namespace: default
+data:
+  LOG_LEVEL: info
+
+Run in order:
+kubectl config current-context
+kubectl diff -n default -f k8s/app-settings-review.yaml
+kubectl apply -n default -f k8s/app-settings-review.yaml
+kubectl get configmap app-settings-review -n default -o yaml
+kubectl describe configmap app-settings-review -n default
+
+Edit only LOG_LEVEL: info to LOG_LEVEL: debug, save, then run:
+kubectl diff -n default -f k8s/app-settings-review.yaml
+kubectl apply -n default -f k8s/app-settings-review.yaml
+kubectl get configmap app-settings-review -n default -o yaml
+kubectl describe configmap app-settings-review -n default
+kubectl diff -n default -f k8s/app-settings-review.yaml
+
+Command notes: current-context displays the selected context. ([kubernetes.io](https://kubernetes.io/docs/reference/generated/kubectl/kubectl-commands?utm_source=openai)) Diff previews the live object against the would-be applied version; its exit status is 0 for no differences, 1 for differences and greater than 1 for an error. ([kubernetes.io](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_diff/?utm_source=openai)) Apply creates or updates the named resource from the file. ([kubernetes.io](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_apply/?utm_source=openai)) Get with -o yaml retrieves the live object as YAML. ([kubernetes.io](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_get/?utm_source=openai)) Client-side apply also records the last-applied configuration, which can appear during inspection and diff. ([kubernetes.io](https://kubernetes.io/docs/tasks/manage-kubernetes-objects/declarative-config/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

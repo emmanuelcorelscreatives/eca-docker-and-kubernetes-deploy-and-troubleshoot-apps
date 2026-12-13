@@ -1,0 +1,62 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Network Policies as an Extension
+Resource: network-policy-results.txt
+Purpose: Separate the intended policy configuration from the connectivity behavior actually observed in the lab cluster.
+
+NETWORK POLICY TEST RECORD
+
+Cluster context:
+Kubernetes client version:
+Kubernetes server version:
+Test date and time:
+
+BASELINE — NO NETWORK POLICY
+allowed-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+blocked-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+AFTER DEFAULT-DENY INGRESS
+allowed-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+blocked-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+AFTER NARROW ALLOW RULE
+allowed-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+blocked-client to web:8080
+Observed response or error:
+Exit value:
+Result: CONNECTED / FAILED
+
+LIVE POLICY CHECK
+Destination selector observed:
+Allowed source selector observed:
+Allowed protocol and port observed:
+Actual allowed-client labels:
+Actual blocked-client labels:
+
+ENFORCEMENT CONCLUSION
+[ ] Observed: both clients connected at baseline, default-deny blocked both, and the narrow rule restored only allowed-client.
+[ ] Not observed: the policy objects were accepted, but the expected denied connection remained reachable after repeated tests.
+[ ] Inconclusive: the baseline endpoint, labels, or workload state prevented a valid comparison.
+
+Evidence files or terminal capture locations:
+
+Follow-up action:
+
+
+Verified course plan date: 2026-10-25

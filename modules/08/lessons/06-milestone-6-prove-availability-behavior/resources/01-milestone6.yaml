@@ -1,0 +1,143 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 6: Prove Availability Behavior
+Resource: milestone6.yaml
+Purpose: Reproducible single-replica availability test application, Service, and in-cluster request Pod.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: availability-lab
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: availability-code
+  namespace: availability-lab
+data:
+  server.py: |
+    import os
+    import signal
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    draining = False
+    delay = int(os.environ.get('STARTUP_DELAY_SECONDS', '20'))
+    print(f'starting; delaying {delay} seconds', flush=True)
+    time.sleep(delay)
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path not in ('/', '/live', '/ready'):
+                code = 404
+            elif draining and self.path != '/live':
+                code = 503
+            else:
+                code = 200
+            self.send_response(code)
+            self.end_headers()
+            self.wfile.write(b'ok\n' if code == 200 else b'unavailable\n')
+
+    server = ThreadingHTTPServer(('0.0.0.0', 8080), Handler)
+
+    def finish():
+        time.sleep(8)
+        server.shutdown()
+
+    def stop(signum, frame):
+        global draining
+        if not draining:
+            draining = True
+            print('SIGTERM: draining', flush=True)
+            threading.Thread(target=finish, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, stop)
+    print('listening on port 8080', flush=True)
+    server.serve_forever(poll_interval=0.2)
+    server.server_close()
+    print('shutdown complete', flush=True)
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: availability-demo
+  namespace: availability-lab
+spec:
+  selector:
+    app: availability-demo
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: check
+  namespace: availability-lab
+spec:
+  containers:
+    - name: curl
+      image: curlimages/curl:8.16.0
+      command: ["sleep", "3600"]
+  restartPolicy: Never
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: availability-demo
+  namespace: availability-lab
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: availability-demo
+  template:
+    metadata:
+      labels:
+        app: availability-demo
+    spec:
+      terminationGracePeriodSeconds: 20
+      containers:
+        - name: app
+          image: python:3.12-slim
+          command: ["python", "-u", "/app/server.py"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+          env:
+            - name: STARTUP_DELAY_SECONDS
+              value: "20"
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 15
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: http
+            periodSeconds: 3
+            failureThreshold: 2
+      volumes:
+        - name: code
+          configMap:
+            name: availability-code
+
+
+Verified course plan date: 2026-10-25

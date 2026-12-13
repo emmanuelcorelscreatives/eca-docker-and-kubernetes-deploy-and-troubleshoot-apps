@@ -1,0 +1,25 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: PersistentVolume and PersistentVolumeClaim
+Resource: Storage binding quick check
+Purpose: Repeat the demonstration and record the actual claim-to-volume connection.
+
+Prerequisite: a running Kubernetes lab with kubectl access and a working storage provisioner.
+
+1. Check the target cluster: kubectl config current-context
+2. Check storage classes: kubectl get storageclass
+   An omitted storageClassName uses the cluster's default StorageClass when one is available. ([kubernetes.io](https://kubernetes.io/docs/concepts/storage/storage-classes/?utm_source=openai))
+3. If needed, create the lab namespace: kubectl create namespace storage-lab
+4. Save claim.yaml and consumer.yaml alongside this checklist.
+5. Apply the request: kubectl -n storage-lab apply -f claim.yaml
+6. Inspect it: kubectl -n storage-lab get pvc app-data
+   Record the observed STATUS: __________ and VOLUME: __________. Some classes postpone binding until a consuming Pod exists. ([kubernetes.io](https://kubernetes.io/docs/concepts/storage/storage-classes/?utm_source=openai))
+7. Apply the consumer: kubectl -n storage-lab apply -f consumer.yaml
+8. Inspect Pod and claim: kubectl -n storage-lab get pod storage-inspector ; kubectl -n storage-lab get pvc app-data
+9. Inspect details: kubectl -n storage-lab describe pvc app-data ; kubectl -n storage-lab describe pod storage-inspector
+   A Pod refers to its claim by claimName and uses a matching volumeMounts name to mount its Pod volume. ([kubernetes.io](https://kubernetes.io/docs/tutorials/configuration/configure-persistent-volume-storage/?utm_source=openai))
+10. Inspect cluster volumes: kubectl get pv
+    Record the PV named by the claim: __________. Record that PV's CLAIM: __________ and RECLAIM POLICY: __________. The claim and Pod must be in the same namespace; the PV itself is cluster-wide. ([v1-35.docs.kubernetes.io](https://v1-35.docs.kubernetes.io/docs/concepts/storage/persistent-volumes/?utm_source=openai))
+11. Leave app-data in place. A volume's reclaim policy governs what happens after its claim is deleted; dynamically provisioned volumes commonly use Delete. ([kubernetes.io](https://kubernetes.io/docs/tasks/administer-cluster/change-pv-reclaim-policy/?utm_source=openai))
+
+For minikube, its built-in dynamic provisioner supports this local storage exercise. ([minikube.sigs.k8s.io](https://minikube.sigs.k8s.io/docs/handbook/persistent_volumes/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

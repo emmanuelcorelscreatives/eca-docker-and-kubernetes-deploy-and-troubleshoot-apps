@@ -1,0 +1,17 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Scan Images and Manifests
+Resource: Scan finding record
+Purpose: Document a decision and owner without storing sensitive values.
+
+Check: repository secret / Kubernetes manifest / built-image vulnerability
+Run or commit:
+Affected file or image:
+Finding identifier or scanner error (never paste a secret value):
+Initial disposition: correct / investigate / request a narrowly scoped exception
+Evidence used to decide:
+Action taken and verification run:
+Decision maker and owner:
+Follow-up date:
+
+Policy used in the lesson: treat detected secrets, invalid or unvalidated manifests, and high or critical image vulnerabilities as blocking findings. Correct and rerun where possible. Escalate a necessary exception for explicit approval with its scope, reason, owner, and review date. Treat a scanner error or skipped validation as incomplete, not as a clean result.
+
+Verified course plan date: 2026-10-25

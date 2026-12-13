@@ -1,0 +1,32 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Image Tags and Immutable Releases
+Resource: Known-good image identity worksheet
+Purpose: Record the declared application image, an observed running identity, and any registry digest without conflating them.
+
+Use values from your own lab; leave an unavailable field blank.
+
+Namespace:
+Deployment:
+Application container name:
+Observed application Pod:
+Deployment image reference:
+Pod runtime image ID:
+Top-level registry digest at lookup, if available:
+Time of registry lookup, if applicable:
+Reference to the successful application check:
+
+Read-only Bash commands:
+kubectl get deployments -A
+read -r -p "Namespace: " NS
+read -r -p "Application Deployment: " DEPLOY
+kubectl get deployment "$DEPLOY" -n "$NS" -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{"  "}{.image}{"\n"}{end}'
+kubectl get pods -n "$NS" -o wide
+read -r -p "Application Pod name: " POD
+kubectl get pod "$POD" -n "$NS" -o jsonpath='{range .status.containerStatuses[*]}{.name}{"  "}{.image}{"  "}{.imageID}{"\n"}{end}'
+
+For an image published to a registry accessible by your Docker client:
+read -r -p "Application image reference: " IMAGE
+docker buildx imagetools inspect "$IMAGE"
+
+Before treating a registry digest as the identity of an already running Pod, check your original release record: a tag may have moved since the Pod started. For a multi-platform image, a runtime image ID may also differ from the top-level registry digest. A digest-pinned image reference uses the complete form repository@sha256:<full-digest>; it is not made from a shortened image ID.
+
+Verified course plan date: 2026-10-25

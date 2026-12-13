@@ -1,0 +1,37 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 8: Exercise Scale and Pressure
+Resource: Milestone 8 scale-test record
+Purpose: Record comparable load runs and the evidence behind the capacity explanation.
+
+Application namespace: ______
+Deployment / container: ______ / ______
+Application Pod selector: ______
+Service and local Service-backed URL: ______
+Read-only user path and expected HTTP status: ______
+Date, cluster context, and test operator: ______
+
+Before changes
+Original desired / ready replicas: ______ / ______
+Application container CPU request / limit: ______ / ______
+Application container memory request / limit: ______ / ______
+Pod status and restart counts: ______
+CPU and memory spot check, if available: ______
+
+Settings applied
+New CPU request / limit: ______ / ______
+New memory request / limit: ______ / ______
+Resource-change rollout result and ready replicas: ______
+Additional replica desired / ready: ______ / ______
+Any Pending, readiness, restart, or Event observation: ______
+
+Use the same read-only path for all three runs. Each run sends 40 requests, with a five-second timeout per request. Baseline concurrency: 1. Before-scale and after-scale burst concurrency: 4. Save each request’s HTTP status and elapsed seconds. Treat curl errors and unexpected statuses as failures to investigate, not as fast successes.
+
+Run | Expected statuses | Other results / curl errors | Mean seconds for expected statuses | Slowest expected-status seconds | Pod / CPU / memory observation
+Quiet baseline: ______ | ______ | ______ | ______ | ______
+Original replicas, concurrency 4: ______ | ______ | ______ | ______ | ______
+Additional replica, concurrency 4: ______ | ______ | ______ | ______ | ______
+
+Interpretation: Did the additional Pod become ready? ______ Did the two burst runs differ? ______ What observation supports the proposed constraint? ______ What other explanation remains possible? ______
+
+Restoration: original replica count restored ______; final desired / ready replicas ______ / ______; retained resource values copied into the tracked manifest ______.
+
+Verified course plan date: 2026-10-25

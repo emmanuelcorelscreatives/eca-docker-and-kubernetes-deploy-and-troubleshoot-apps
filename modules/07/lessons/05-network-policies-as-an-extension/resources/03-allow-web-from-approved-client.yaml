@@ -1,0 +1,26 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Network Policies as an Extension
+Resource: allow-web-from-approved-client.yaml
+Purpose: Allow only approved client Pods to connect to the web Pod over TCP port 8080.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web-from-approved-client
+  namespace: netpol-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          access: web-client
+    ports:
+    - protocol: TCP
+      port: 8080
+
+
+Verified course plan date: 2026-10-25

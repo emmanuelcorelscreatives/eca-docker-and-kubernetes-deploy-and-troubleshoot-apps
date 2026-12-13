@@ -1,0 +1,32 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Run as a Non-Root User
+Resource: Non-root runtime example
+Purpose: Provide a complete small example and repeatable identity and permission checks.
+
+Create a directory containing Dockerfile and public/index.html. Put a short line of ordinary text in public/index.html.
+
+Dockerfile:
+FROM python:3.13-slim-bookworm
+WORKDIR /app
+RUN groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --no-log-init --create-home --shell /usr/sbin/nologin app
+COPY public/ /app/public/
+RUN mkdir -p /app/data && chown app:app /app/data
+USER app:app
+CMD ["python", "-m", "http.server", "8080", "--directory", "/app/public"]
+
+Run these commands from that directory, one at a time:
+docker build -q -t identity-check:local .
+docker image inspect --format '{{.Config.User}}' identity-check:local
+docker run --rm -d --name identity-check identity-check:local
+docker ps --filter name=identity-check
+docker exec identity-check id
+docker exec identity-check sh -c 'grep Uid: /proc/1/status'
+docker exec identity-check ls -ld /app/public /app/public/index.html /app/data
+docker exec identity-check sh -c 'printf ok > /app/data/probe && cat /app/data/probe'
+docker exec identity-check sh -c 'test ! -w /app/public/index.html && echo code-not-writable'
+docker exec identity-check python -c 'import urllib.request; print(urllib.request.urlopen("http://127.0.0.1:8080/").status)'
+docker stop identity-check
+
+If the container exits or the request fails while it is running, inspect its logs with: docker logs identity-check. Adapt the account name, readable paths, writable paths, and existing start command to your application.
+
+Verified course plan date: 2026-10-25

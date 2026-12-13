@@ -1,0 +1,46 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Requests and Limits
+Resource: resource-observations.txt
+Purpose: Record measured application usage, justify four starting values, and retain a post-change comparison.
+
+Application namespace: __________
+Deployment: __________
+Application container: __________
+Replica count during measurement: __________
+Date and cluster context: __________
+
+Observation log — copy values returned by kubectl top pod --containers:
+Time | Pod | Container | Activity (quiet, routine flow, startup, or exceptional) | CPU | Memory
+____ | ____ | ____ | ____ | ____ | ____
+____ | ____ | ____ | ____ | ____ | ____
+____ | ____ | ____ | ____ | ____ | ____
+____ | ____ | ____ | ____ | ____ | ____
+
+Highest ordinary sustained CPU seen: __________
+Highest sampled CPU during representative work: __________
+Higher normal memory reading: __________
+Highest representative memory reading: __________
+Separately observed exceptional activity, if any: __________
+Possible short peaks missed between samples: __________
+
+Starting settings for the APPLICATION container:
+CPU request: __________  Basis and headroom: __________
+CPU limit: __________    Basis and burst allowance: __________
+Memory request: __________  Basis and growth allowance: __________
+Memory limit: __________    Basis and additional headroom: __________
+Check: each request is no greater than its corresponding limit: __________
+
+Capacity check:
+Requests per application replica, including other containers: __________
+Number of application replicas: __________
+Total application requests at that replica count: __________
+Node allocatable resources and space needed by the data service and other Pods: __________
+
+After applying the existing Deployment manifest:
+Proposed diff reviewed: __________
+Rollout completed: __________
+Deployment shows intended four values: __________
+Established user flow succeeds: __________
+Post-change time, activity, CPU, and memory: __________
+Adjustment to consider after further observation: __________
+
+Verified course plan date: 2026-10-25

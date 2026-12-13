@@ -1,0 +1,19 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: RBAC Roles and RoleBindings
+Resource: Diagnostic authorization checks
+Purpose: Check the intended Pod-list permission and specific actions that were not granted.
+
+Replace app-lab everywhere, including in the --as identity, if your existing application namespace has another name. Run from a context authorized to create these resources and perform impersonation checks.
+
+kubectl config current-context
+kubectl get namespace app-lab
+kubectl apply -f diagnostic-rbac.yaml
+kubectl get serviceaccount,role,rolebinding -n app-lab
+kubectl auth can-i list pods -n app-lab --as=system:serviceaccount:app-lab:diagnostic
+kubectl auth can-i get pods -n app-lab --as=system:serviceaccount:app-lab:diagnostic
+kubectl auth can-i delete pods -n app-lab --as=system:serviceaccount:app-lab:diagnostic
+kubectl auth can-i list secrets -n app-lab --as=system:serviceaccount:app-lab:diagnostic
+kubectl get pods -n app-lab --as=system:serviceaccount:app-lab:diagnostic
+
+Record the actual answers. With no other relevant grants to diagnostic, expect list pods to be allowed and the three other tested actions to be denied. If an answer differs, review other bindings for that identity before changing the Role.
+
+Verified course plan date: 2026-10-25

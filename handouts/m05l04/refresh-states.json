@@ -1,0 +1,10 @@
+{
+  "fixture": "offline reasoning input; not a Kubernetes manifest",
+  "source": "app-settings",
+  "container": "config-reader",
+  "env_key": "APP_MODE",
+  "file_key": "message",
+  "directory": "/etc/app-config",
+  "initial": {"APP_MODE": "standard", "message": "blue"},
+  "edit": {"APP_MODE": "revised", "message": "green"}
+}

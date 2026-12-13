@@ -1,0 +1,17 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Logs and One-Off Commands
+Resource: Compose maintenance command record
+Purpose: Record a repeatable job and the evidence needed to judge its result.
+
+Project directory and Compose files: __________
+Application service name from docker compose config --services: __________
+Required dependency and how I checked it was ready: __________
+Maintenance task and application-provided executable: __________
+Exact docker compose run --rm -T command: __________
+Date and time run: __________
+Captured job-output file, if used: __________
+Exit status immediately after the job: __________
+Read-only post-job check and observed result: __________
+Focused app-log command: docker compose logs --no-color --since=10m --tail=100 --timestamps app > maintenance-app.log
+Replace app with your service name. Treat output files as potentially sensitive; do not commit them without reviewing their contents.
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,29 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Trace Service and Endpoint Paths
+Resource: Service path investigation
+Purpose: Repeat the selector, EndpointSlice, and two-sided request checks against the existing application.
+
+Run in Bash with kubectl access to the lab cluster. Substitute values from your real resources; these commands do not create or modify cluster objects.
+
+kubectl get services --all-namespaces
+read -r -p 'Namespace: ' NS
+read -r -p 'Application Service name: ' SVC
+kubectl -n "$NS" describe service "$SVC"
+kubectl -n "$NS" get pods --show-labels -o wide
+kubectl -n "$NS" get endpointslices -l "kubernetes.io/service-name=$SVC" -o yaml
+
+Choose an already-running Pod in the namespace that has curl. For a multi-container Pod, add -c "$CONTAINER" to kubectl exec after the Pod name.
+
+read -r -p 'Existing Pod with curl: ' CLIENT_POD
+kubectl -n "$NS" exec "$CLIENT_POD" -- curl --version
+read -r -p 'Service port: ' PORT
+read -r -p 'Application path beginning with /: ' REQUEST_PATH
+kubectl -n "$NS" exec "$CLIENT_POD" -- curl -sS -i --max-time 10 "http://$SVC.$NS:$PORT$REQUEST_PATH"
+
+Use https:// in the in-cluster address if the Service serves HTTPS. On your own machine, test the established outside route with its complete URL for the equivalent application check:
+
+read -r -p 'Complete outside URL for the equivalent check: ' OUTSIDE_URL
+curl -sS -i --max-time 10 "$OUTSIDE_URL"
+
+Record: namespace and Service; selector; Service port and target port; EndpointSlice Pod references, ready conditions and ports; both exact URLs, response statuses or errors, and response bodies relevant to the check. Compare equivalent paths and required authentication before drawing a conclusion.
+
+Verified course plan date: 2026-10-25

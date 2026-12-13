@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+.secrets
+evidence
+__pycache__
+*.sqlite*
+modules
+tests
+docs

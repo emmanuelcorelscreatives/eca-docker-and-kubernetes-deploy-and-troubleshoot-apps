@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: selector-lab
+  labels:
+    app: selector-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: selector-lab
+      component: web
+  template:
+    metadata:
+      labels:
+        app: selector-lab
+        component: web
+        track: stable
+    spec:
+      containers:
+        - name: placeholder
+          image: registry.k8s.io/pause:3.10

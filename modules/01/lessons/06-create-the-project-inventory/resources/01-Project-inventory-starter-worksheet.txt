@@ -1,0 +1,97 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Create the Project Inventory
+Resource: Project inventory starter worksheet
+Purpose: Reusable contents for the four inventory files; replace blanks with observed facts and keep future checks untested until performed.
+
+docs/inventory/application.md
+Entry point:
+Start command:
+Application port:
+Datastore:
+Required setting names (no values):
+Expected user flow:
+Source or observation for each item:
+Local URL:
+Checked at:
+Requested path:
+Response status:
+Safe response detail:
+Expected user flow outcome:
+Observed outcome:
+
+ docs/inventory/environment.md
+Operating system:
+Docker version:
+Compose version:
+kubectl client version:
+Local cluster option:
+Current context:
+Application runtime and version:
+Datastore and version:
+Other prerequisites:
+How dependencies start locally:
+Required setting names and where local values are supplied (no secrets):
+Unavailable prerequisites:
+
+ docs/inventory/issues.md
+ID:
+Stage:
+Problem or task:
+Next action:
+Evidence location:
+Status: Planned / Open / Blocked / Done
+Related acceptance check:
+
+Repeat the entry above for each distinct task or observed blocker. Suggested planned stages: first image; local multi-service run; cluster deployment. Do not mark a stage complete in advance.
+
+ docs/inventory/acceptance.md
+Check ID: BASE-01
+Stage: Local baseline
+Expected result: The documented local user path responds as expected.
+Test: Run the app with its documented command; request the observed local URL and compare the result with the expected user flow.
+Evidence location: docs/inventory/application.md
+Status: Not tested
+Blocking issue:
+
+Check ID: AVAIL-01
+Stage: Deployed application
+Expected result: The chosen application route is reachable and returns the expected response.
+Test: Request the deployed route and record the observed response.
+Evidence location:
+Status: Not tested
+Blocking issue:
+
+Check ID: DATA-01
+Stage: Persistent data
+Expected result: A known test record remains available after the relevant service is replaced.
+Test: Record a test item, replace the service as planned, and request the item again.
+Evidence location:
+Status: Not tested
+Blocking issue:
+
+Check ID: CONFIG-01
+Stage: Configuration
+Expected result: Repository records contain setting names but no credential values.
+Test: Review tracked project records before sharing changes.
+Evidence location:
+Status: Not tested
+Blocking issue:
+
+Check ID: LOG-01
+Stage: Diagnostics
+Expected result: A failed request can be matched to useful application output.
+Test: Trigger a controlled failure and locate its diagnostic output.
+Evidence location:
+Status: Not tested
+Blocking issue:
+
+Check ID: RECOVER-01
+Stage: Release recovery
+Expected result: The known-good user path works after a tested rollback.
+Test: Perform the planned rollback and repeat the user-path request.
+Evidence location:
+Status: Not tested
+Blocking issue:
+
+For every check, change status only after its test and record the observation, or set Blocked and name the corresponding issue.
+
+Verified course plan date: 2026-10-25

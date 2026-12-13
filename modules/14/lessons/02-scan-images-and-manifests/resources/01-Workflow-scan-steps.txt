@@ -1,0 +1,43 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Scan Images and Manifests
+Resource: Workflow scan steps
+Purpose: Copy the three checks into the existing GitHub Actions job without replacing its build or tests.
+
+Example assumes the checked-out repository has Kubernetes manifests in k8s/, the lab uses Kubernetes 1.34.0 schemas, and the existing build creates the local image app:ci. Match all three values to your actual job. Keep checkout, build, and test steps from the existing workflow.
+
+Place immediately after checkout:
+
+      - name: Scan repository secrets
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'secret'
+          format: 'table'
+          exit-code: '1'
+
+      - name: Validate Kubernetes manifests
+        uses: docker://ghcr.io/yannh/kubeconform:v0.8.0
+        with:
+          entrypoint: '/kubeconform'
+          args: '-strict -summary -kubernetes-version 1.34.0 k8s/'
+
+Keep the existing build and test steps after those checks. Confirm the build tags its image app:ci, as in:
+
+      - name: Build image
+        run: docker build -t app:ci .
+
+Place immediately after the existing successful test step:
+
+      - name: Scan built image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: 'app:ci'
+          scanners: 'vuln'
+          severity: 'HIGH,CRITICAL'
+          format: 'table'
+          exit-code: '1'
+
+Do not duplicate the build step if the existing job already builds the image. Ensure the image tag in image-ref exactly matches that build step. Keep the existing test command unchanged.
+
+Verified course plan date: 2026-10-25

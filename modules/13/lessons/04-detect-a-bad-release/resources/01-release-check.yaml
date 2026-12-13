@@ -1,0 +1,57 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Detect a Bad Release
+Resource: release-check.yaml
+Purpose: Self-contained, isolated release fixture. The versioned nginx tag is listed by the official image publisher. ([hub.docker.com](https://hub.docker.com/_/nginx?utm_source=openai))
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: release-check
+  namespace: release-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: release-check
+  template:
+    metadata:
+      labels:
+        app: release-check
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.30.6-alpine
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              printf '%s\n' "$PAGE_TEXT" > /usr/share/nginx/html/index.html
+              printf 'ok\n' > /usr/share/nginx/html/health
+              exec nginx -g 'daemon off;'
+          env:
+            - name: PAGE_TEXT
+              value: READY
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: release-check
+  namespace: release-lab
+spec:
+  selector:
+    app: release-check
+  ports:
+    - port: 80
+      targetPort: 80
+
+Verified course plan date: 2026-10-25

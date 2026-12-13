@@ -1,0 +1,43 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Detect a Bad Release
+Resource: bad-release-checks
+Purpose: Copyable sequence and evidence record for the controlled release test.
+
+Use a disposable lab cluster. Run the shell commands in a POSIX-style terminal; on Windows, a WSL terminal works for this sequence. Keep the port-forward running in its own terminal.
+
+Baseline:
+kubectl create namespace release-lab
+kubectl apply -f release-check.yaml
+kubectl -n release-lab rollout status deployment/release-check
+kubectl -n release-lab get pods -l app=release-check
+kubectl -n release-lab rollout history deployment/release-check
+
+Port-forward terminal:
+kubectl -n release-lab port-forward service/release-check 8080:80
+
+Second terminal, baseline acceptance:
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/
+if test "$(curl -fsS http://127.0.0.1:8080/)" = READY; then echo PASS; else echo FAIL; fi
+
+Controlled bad release:
+kubectl -n release-lab set env deployment/release-check PAGE_TEXT=BROKEN
+kubectl -n release-lab rollout status deployment/release-check
+kubectl -n release-lab get deployment release-check
+kubectl -n release-lab get pods -l app=release-check
+kubectl -n release-lab rollout history deployment/release-check
+
+If port-forward ended during Pod replacement, start the same port-forward command again. Then test:
+curl -i http://127.0.0.1:8080/health
+curl -i http://127.0.0.1:8080/
+if test "$(curl -fsS http://127.0.0.1:8080/)" = READY; then echo PASS; else echo FAIL; fi
+
+Collect evidence without changing the release:
+kubectl -n release-lab logs deployment/release-check --since=1h --timestamps --tail=50
+kubectl -n release-lab get events --sort-by=.lastTimestamp
+kubectl -n release-lab describe deployment/release-check
+
+Record: baseline revision ___; new revision ___; test time ___; health response ___; home-page response ___; acceptance result ___; relevant log entries ___; relevant Events ___. Trigger: the required home-page content is not READY.
+
+Why these checks differ: Deployment completion concerns updated, available replicas, not page content. HTTP probes check their configured path. The environment command updates a Deployment Pod template. Kubernetes exposes container logs through kubectl; the official nginx image routes access logs to standard output. Port-forwarding a Service selects a Pod, and that forwarding session can end when the selected Pod ends. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/?source=post_page-----129a75b79d58--------------------------------&utm_source=openai))
+
+Verified course plan date: 2026-10-25

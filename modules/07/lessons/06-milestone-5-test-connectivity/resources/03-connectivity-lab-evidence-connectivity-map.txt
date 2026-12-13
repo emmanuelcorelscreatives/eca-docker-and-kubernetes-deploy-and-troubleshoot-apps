@@ -1,0 +1,29 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 5: Test Connectivity
+Resource: connectivity-lab/evidence/connectivity-map.txt
+Purpose: Record observed routes and results without pre-filling cluster output.
+
+Cluster context: ____________________
+Namespace: connectivity-lab
+
+Inside-cluster request:
+  Source: temporary curl Pod in connectivity-lab
+  Destination: connect-web.connectivity-lab.svc.cluster.local:80/
+  Service selector: app=connect-web
+  Selected Pod name and observed IP: ____________________
+  Service port -> target port after fix: 80 -> 80
+  Failure before fix, observed result: ____________________
+  Result after fix, observed HTTP status: ____________________
+
+Expected failure boundary:
+  Request: connect-web.connectivity-lab.svc.cluster.local:81/
+  Observed error and nonzero status: ____________________
+
+Chosen local route:
+  Local address -> Service: 127.0.0.1:18080 -> service/connect-web:80
+  Observed HTTP status: ____________________
+
+Check saved files: pods.txt; service-before.txt; endpoints-before.txt; internal-before.txt; service.diff; service-after.txt; endpoints-after.txt; internal-after.txt; closed-port.txt; local.txt.
+
+For the supplied application, repeat with its real namespace, Service, labels, port, and user-facing request path. Record actual values and results rather than copying this example's expected ones.
+
+Verified course plan date: 2026-10-25

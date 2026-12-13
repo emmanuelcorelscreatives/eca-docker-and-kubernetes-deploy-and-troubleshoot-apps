@@ -1,0 +1,32 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Build Context and .dockerignore
+Resource: Build-context practice commands
+Purpose: Repeat the disposable before-and-after inspection without using a real credential.
+
+Run in a macOS, Linux, or Windows Subsystem for Linux shell with Docker available:
+
+mkdir -p build-context-demo/node_modules build-context-demo/.git
+cd build-context-demo
+printf 'FROM alpine:3.23\nCOPY . /demo/\n' > Dockerfile
+printf 'hello\n' > app.txt
+printf 'DEMO_ONLY=not_a_real_credential\n' > .env
+printf 'cached file\n' > node_modules/cache.txt
+printf 'local history\n' > .git/local.txt
+printf 'scratch\n' > debug.log
+find . -type f
+docker buildx build --load --progress=plain -t context-demo:before .
+docker run --rm context-demo:before sh -c 'ls -a /demo; ls /demo/node_modules'
+
+Create .dockerignore in build-context-demo with these exact contents:
+.env
+.env.*
+node_modules
+.git
+*.log
+
+Then run:
+docker buildx build --load --progress=plain -t context-demo:after .
+docker run --rm context-demo:after sh -c 'ls -a /demo; test -f /demo/app.txt && test ! -e /demo/.env && test ! -e /demo/node_modules/cache.txt && echo context-filtered'
+
+Compare each build's transferring context line. In the second image, check the listing for app.txt and the absence of .env, .git, debug.log, and node_modules. Build-context and ignore-file behavior: ([docs.docker.com](https://docs.docker.com/build/concepts/context/?utm_source=openai)) Plain build progress: ([docs.docker.com](https://docs.docker.com/reference/cli/docker/buildx/build/?utm_source=openai)) BuildKit transfer behavior: ([docs.docker.com](https://docs.docker.com/build/buildkit/?utm_source=openai)) Required files excluded by ignore rules can break COPY: ([docs.docker.com](https://docs.docker.com/reference/build-checks/copy-ignored-file/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

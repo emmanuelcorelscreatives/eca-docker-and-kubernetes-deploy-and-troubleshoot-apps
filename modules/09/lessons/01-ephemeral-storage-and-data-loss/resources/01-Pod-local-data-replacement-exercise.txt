@@ -1,0 +1,36 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Ephemeral Storage and Data Loss
+Resource: Pod-local data replacement exercise
+Purpose: Repeat the isolated demonstration and record the evidence without touching the application.
+
+Check your cluster before starting:
+kubectl config current-context
+
+Create the isolated test workload:
+kubectl create namespace storage-lab
+kubectl create deployment ephemeral-demo -n storage-lab --image=busybox:1.38.0 -- /bin/sh -c 'sleep 3600'
+kubectl wait -n storage-lab --for=condition=Ready pod -l app=ephemeral-demo --timeout=120s
+kubectl get pods -n storage-lab -l app=ephemeral-demo -o name
+
+Write and read the test record:
+kubectl exec -n storage-lab deployment/ephemeral-demo -- sh -c "echo order=lesson49-test > /tmp/pod-only-record.txt"
+kubectl exec -n storage-lab deployment/ephemeral-demo -- cat /tmp/pod-only-record.txt
+
+Replace the Pod and watch until its replacement is Ready:
+kubectl delete pod -n storage-lab -l app=ephemeral-demo --wait=true
+kubectl get pods -n storage-lab -l app=ephemeral-demo --watch
+Stop the watch with Ctrl+C.
+kubectl get pods -n storage-lab -l app=ephemeral-demo -o name
+kubectl exec -n storage-lab deployment/ephemeral-demo -- sh -c "if [ -f /tmp/pod-only-record.txt ]; then cat /tmp/pod-only-record.txt; else echo Record-not-found-in-replacement-Pod; fi"
+
+Record from your own run:
+Original Pod name: ____________________
+First read: ___________________________
+Replacement Pod name: ________________
+Second read: __________________________
+Application data that must survive Pod replacement: __________________________
+Temporary data that can be recreated: ________________________________________
+
+Remove only this test namespace after recording your observations:
+kubectl delete namespace storage-lab
+
+Verified course plan date: 2026-10-25

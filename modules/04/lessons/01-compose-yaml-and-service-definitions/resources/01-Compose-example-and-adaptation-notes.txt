@@ -1,0 +1,49 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Compose YAML and Service Definitions
+Resource: Compose example and adaptation notes
+Purpose: Copyable lab file and commands, with adaptation checks for the supplied application. Docker’s Compose, Adminer, and PostgreSQL documentation ground the example. ([docs.docker.com](https://docs.docker.com/reference/compose-file/services/?utm_source=openai))
+
+Save as compose.yaml:
+
+services:
+  app:
+    image: adminer:5
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    networks:
+      - backend
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_DB: demo
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your shell}"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - backend
+
+networks:
+  backend:
+
+volumes:
+  db_data:
+
+Bash lab commands, run from the directory containing compose.yaml:
+read -r -s -p 'Local database password: ' POSTGRES_PASSWORD; printf '\n'; export POSTGRES_PASSWORD
+docker compose config -q
+docker compose up -d
+docker compose ps
+
+Open http://127.0.0.1:8080 to check the web interface. A visible login form does not establish that the database is ready.
+
+Adaptation checks for your supplied application:
+- Replace adminer:5 with the application image you built, or use its existing build definition.
+- Replace 8080 on the container side with the port on which that application actually listens. Choose an available local host port.
+- Replace ADMINER_DEFAULT_SERVER with the application’s real configuration keys. Where it expects a database hostname, use db while both services share backend.
+- If the supplied datastore is not PostgreSQL, replace its image, required environment keys, and data mount path with the values for that datastore.
+- Keep credentials out of the committed Compose file. Avoid displaying resolved environment values with docker compose config.
+- Do not add a host-published database port unless a specific local task requires it.
+
+Verified course plan date: 2026-10-25

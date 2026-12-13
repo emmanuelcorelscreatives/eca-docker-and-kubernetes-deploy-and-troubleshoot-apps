@@ -1,0 +1,60 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Read Logs and Previous Logs
+Resource: Log-reading practice Pod
+Purpose: A separate, reproducible two-container Pod that exits once so current and previous app logs can be compared.
+
+Save as log-practice.yaml:
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: log-practice
+  labels:
+    app: log-practice
+spec:
+  restartPolicy: Always
+  volumes:
+    - name: run-state
+      emptyDir: {}
+  containers:
+    - name: app
+      image: busybox:1.38.0
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          if [ ! -f /state/started ]; then
+            echo "INFO checking startup"
+            touch /state/started
+            echo "ERROR simulated startup check failed" >&2
+            exit 1
+          fi
+          echo "INFO startup check passed on retry"
+          while true; do sleep 60; done
+      volumeMounts:
+        - name: run-state
+          mountPath: /state
+    - name: metrics
+      image: busybox:1.38.0
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          while true; do
+            echo "INFO metrics heartbeat"
+            sleep 30
+          done
+
+Commands:
+kubectl create namespace log-practice
+kubectl apply -n log-practice -f log-practice.yaml
+kubectl get pods -n log-practice -l app=log-practice -w
+# Stop the watch with Control-C after a restart appears.
+kubectl logs -n log-practice -l app=log-practice -c metrics --timestamps --tail=5
+kubectl logs -n log-practice -l app=log-practice -c app --timestamps --tail=20
+kubectl logs -n log-practice pod/log-practice -c app --previous --timestamps --tail=20
+kubectl logs -n log-practice -l app=log-practice -c app --timestamps --since=30m --tail=20
+kubectl logs -n log-practice pod/log-practice -c app --previous --timestamps --since=30m --tail=20
+# After collecting evidence:
+kubectl delete namespace log-practice
+
+For a known absolute start time, replace --since=30m with --since-time= followed by your actual RFC 3339 timestamp. Do not use both time filters in one request.
+
+Verified course plan date: 2026-10-25

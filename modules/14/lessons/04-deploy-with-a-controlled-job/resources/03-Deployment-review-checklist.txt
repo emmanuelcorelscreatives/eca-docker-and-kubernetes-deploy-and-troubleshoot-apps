@@ -1,0 +1,9 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Deploy with a Controlled Job
+Resource: Deployment review checklist
+Purpose: Record the configuration and job settings to inspect before a staging deployment.
+
+Before merging: [ ] Main requires the intended pull-request reviews. [ ] The staging overlay names app-staging and uses the promoted image digest. [ ] The image name matches the base Deployment. [ ] No credential values appear in the reviewed files.
+Before running: [ ] The app-staging namespace exists. [ ] The staging environment permits main. [ ] KUBECONFIG_B64 contains a staging-scoped kubeconfig, not a personal administrator configuration. [ ] EXPECTED_CONTEXT matches its intended context. [ ] KUBECTL_VERSION is compatible with the cluster.
+In the run: [ ] Confirm the selected commit and branch. [ ] Inspect the context check and proposed diff. [ ] Confirm the apply step and resource listing report the intended namespace and resources. Record the run and commit alongside the release.
+
+Verified course plan date: 2026-10-25

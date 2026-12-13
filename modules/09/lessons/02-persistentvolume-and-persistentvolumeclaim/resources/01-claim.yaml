@@ -1,0 +1,17 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: PersistentVolume and PersistentVolumeClaim
+Resource: claim.yaml
+Purpose: Apply the lab storage request in the storage-lab namespace.
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: app-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+
+Verified course plan date: 2026-10-25

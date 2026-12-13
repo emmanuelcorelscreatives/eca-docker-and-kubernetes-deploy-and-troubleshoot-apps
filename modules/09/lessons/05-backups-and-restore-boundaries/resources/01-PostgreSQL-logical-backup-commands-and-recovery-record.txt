@@ -1,0 +1,50 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Backups and Restore Boundaries
+Resource: PostgreSQL logical-backup commands and recovery record
+Purpose: Repeat the demonstrated export with the actual database workload and retain its location and recovery boundary.
+
+Run in Bash on a Linux lab computer connected to the cluster. Use the PostgreSQL container and an account that can read the database. Database authentication must already work inside that container; do not place a password in these commands.
+
+kubectl get pods -A
+read -r -p 'Namespace: ' NS
+read -r -p 'Database Pod: ' POD
+read -r -p 'Database container: ' CONTAINER
+read -r -p 'Database name: ' DB_NAME
+read -r -p 'Database user: ' DB_USER
+
+umask 077
+mkdir -p "$HOME/backups"
+chmod 700 "$HOME/backups"
+BACKUP="$HOME/backups/pg-$(date -u +%Y%m%dT%H%M%SZ).dump"
+START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+if kubectl exec -n "$NS" "$POD" -c "$CONTAINER" -- pg_dump -U "$DB_USER" -d "$DB_NAME" -Fc --no-owner --no-acl > "$BACKUP"; then
+  END=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+else
+  rm -f "$BACKUP"
+  echo 'Export failed; inspect the error and try again.'
+  return 1 2>/dev/null || exit 1
+fi
+
+# Stop if either archive check fails. This checks the archive, not a full restore.
+test -s "$BACKUP" || { echo 'Archive is empty'; return 1 2>/dev/null || exit 1; }
+kubectl exec -i -n "$NS" "$POD" -c "$CONTAINER" -- pg_restore --list < "$BACKUP" > /dev/null || { echo 'Cannot list archive'; return 1 2>/dev/null || exit 1; }
+
+HASH=$(sha256sum "$BACKUP" | cut -d ' ' -f1)
+BYTES=$(wc -c < "$BACKUP")
+cat > "$BACKUP.record.txt" <<EOF
+Source namespace: $NS
+Source Pod: $POD
+Database: $DB_NAME
+Export started UTC: $START
+Export finished UTC: $END
+Artifact on this computer: $BACKUP
+Size bytes: $BYTES
+SHA-256: $HASH
+Check: Archive list readable; full restore not yet tested
+Boundary: One PostgreSQL database as observed during export. Later commits, cluster-wide roles, excluded ownership and grants, external files, and external configuration are not included.
+EOF
+cat "$BACKUP.record.txt"
+
+Keep the archive and record protected and outside the repository. Record any second storage location only after copying the files and verifying the copied archive. On macOS with Bash, replace the HASH assignment with: HASH=$(shasum -a 256 "$BACKUP" | cut -d ' ' -f1).
+
+Verified course plan date: 2026-10-25

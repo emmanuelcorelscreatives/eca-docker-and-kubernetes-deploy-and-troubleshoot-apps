@@ -1,0 +1,36 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Meet the Supplied Application
+Resource: Local application map
+Purpose: Record the observed request and data path for the application you are working with.
+
+Application name: ______
+Source directory: ______
+Documented install command and dependency file: ______
+Documented start command: ______
+Listen address and port observed in process output: ______
+Browser address tested: ______
+User action tested: ______
+Route or handler for that action: ______
+Database read or write found in code: ______
+Datastore type and observed location or connection target: ______
+Configuration keys and their sources, without credential values: ______
+What appeared in the browser after the action: ______
+What you checked in the datastore, without exposing private records: ______
+Request chain, using observed names: browser → address and port → route → handler → datastore → response.
+
+Flaskr practice commands, from a fresh working directory on macOS or Linux:
+git clone --branch 3.1.2 --depth 1 https://github.com/pallets/flask.git
+cd flask/examples/tutorial
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+python -m flask --app flaskr init-db
+ls instance/flaskr.sqlite
+python -m flask --app flaskr run
+Open http://127.0.0.1:5000/ in a browser. Leave the server running while using a second terminal for:
+python -c 'import sqlite3; db=sqlite3.connect("instance/flaskr.sqlite"); print(db.execute("SELECT title FROM post").fetchall())'
+
+On Windows, create the environment with py -3 -m venv .venv. From examples/tutorial, use .venv\Scripts\python.exe -m pip install -e ., .venv\Scripts\python.exe -m flask --app flaskr init-db, and .venv\Scripts\python.exe -m flask --app flaskr run. Use Ctrl+C in the server terminal when finished. Initialize only a fresh practice database: Flaskr’s schema initialization clears existing example tables and their data.
+
+The tagged Flaskr example supplies the install and run procedure, its application configuration sets the database file, its database module opens that file, and its blog route reads and writes posts. ([github.com](https://github.com/pallets/flask/blob/3.1.2/examples/tutorial/README.rst)) The Flask documentation describes the local server address and port. ([flask.palletsprojects.com](https://flask.palletsprojects.com/en/stable/quickstart/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,16 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Network Policies as an Extension
+Resource: default-deny-ingress.yaml
+Purpose: Isolate incoming traffic to every Pod in the lab namespace without changing outbound traffic.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: netpol-lab
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+
+
+Verified course plan date: 2026-10-25

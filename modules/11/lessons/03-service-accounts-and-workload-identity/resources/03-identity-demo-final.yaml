@@ -1,0 +1,30 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Service Accounts and Workload Identity
+Resource: identity-demo-final.yaml
+Purpose: Final Deployment with an explicit ServiceAccount and automatic API credential mounting disabled.
+
+Save as identity-demo.yaml when making the second apply.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-demo
+  namespace: workload-identity-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-demo
+  template:
+    metadata:
+      labels:
+        app: identity-demo
+    spec:
+      serviceAccountName: identity-demo
+      automountServiceAccountToken: false
+      containers:
+      - name: web
+        image: nginx:1.30.6-alpine
+        ports:
+        - containerPort: 80
+
+
+Verified course plan date: 2026-10-25

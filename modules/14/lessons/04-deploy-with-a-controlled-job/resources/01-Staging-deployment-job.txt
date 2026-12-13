@@ -1,0 +1,72 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Deploy with a Controlled Job
+Resource: Staging deployment job
+Purpose: Copyable GitHub Actions workflow for applying the reviewed staging overlay.
+
+Save as .github/workflows/deploy-staging.yml. Create the staging environment and its values before running.
+
+name: Deploy staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-kubectl@v5.1.0
+        with:
+          version: ${{ vars.KUBECTL_VERSION }}
+
+      - name: Configure cluster access
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KUBECONFIG_B64" | base64 --decode > "$RUNNER_TEMP/kubeconfig"
+          test -s "$RUNNER_TEMP/kubeconfig"
+          printf 'KUBECONFIG=%s/kubeconfig\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Check target and render configuration
+        env:
+          EXPECTED_CONTEXT: ${{ vars.EXPECTED_CONTEXT }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_CONTEXT"
+          test "$(kubectl config current-context)" = "$EXPECTED_CONTEXT"
+          kubectl get namespace app-staging
+          kubectl kustomize k8s/staging > "$RUNNER_TEMP/rendered.yaml"
+          test -s "$RUNNER_TEMP/rendered.yaml"
+
+      - name: Show proposed changes
+        run: |
+          set -uo pipefail
+          kubectl diff -n app-staging -k k8s/staging
+          code=$?
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+
+      - name: Apply reviewed configuration
+        run: |
+          set -euo pipefail
+          kubectl apply -n app-staging -k k8s/staging
+          kubectl get -n app-staging -k k8s/staging
+
+      - name: Remove temporary cluster credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig"
+
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,43 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Prepare the Lab and Toolchain
+Resource: Lab toolchain checks
+Purpose: Keep the verification commands and a place to record the actual versions and access results.
+
+Run these checks after installing the tools for your operating system. On macOS or Linux, the following commands can be entered in a terminal; on Windows, run the individual checks in PowerShell.
+
+Docker client and engine: docker version
+Docker engine connection: docker info
+Selected Docker engine: docker context show
+Compose: docker compose version
+kubectl client: kubectl version --client
+kind: kind version
+Create a new lab cluster, only if needed: kind create cluster --name course-lab --wait 5m
+List kind clusters: kind get clusters
+Selected Kubernetes context: kubectl config current-context
+Select this lab if necessary: kubectl config use-context kind-course-lab
+Cluster connection: kubectl cluster-info
+Node status: kubectl get nodes
+kubectl client and server versions: kubectl version
+
+Record your actual results:
+Date and operating system: __________
+Docker client version: __________
+Docker server version and connection result: __________
+Docker context: __________
+Compose version: __________
+kubectl client version: __________
+kind version: __________
+kind cluster listed: __________
+Kubernetes context: __________
+Cluster connection result: __________
+Node name and status: __________
+Kubernetes server version; client/server minor versions within one: __________
+Checks to fix and retest: __________
+
+On macOS or Linux, after the checks succeed, save their real output with:
+{ date; docker version; docker compose version; kind version; kubectl version; kind get clusters; kubectl config current-context; kubectl cluster-info; kubectl get nodes; } > ~/lab-toolchain.txt 2>&1
+
+Inspect the saved output with: cat ~/lab-toolchain.txt
+
+Keep the record local. Do not paste the contents of your Kubernetes access configuration into it.
+
+Verified course plan date: 2026-10-25

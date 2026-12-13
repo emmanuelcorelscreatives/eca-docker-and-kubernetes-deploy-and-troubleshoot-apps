@@ -1,0 +1,51 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Horizontal Scaling Concepts
+Resource: Manual replica test commands
+Purpose: Repeat the lab test with names and ports taken from your own application.
+
+Run in a Bash-compatible terminal with kubectl connected to the lab cluster. Use a safe, repeatable HTTP path. Record application results without recording credentials.
+
+kubectl get deployments -A
+read -r -p 'Application namespace: ' NS
+read -r -p 'Application Deployment: ' DEPLOY
+kubectl get service -n "$NS"
+ORIGINAL=$(kubectl get deployment "$DEPLOY" -n "$NS" -o jsonpath='{.spec.replicas}')
+printf 'Starting replicas: %s\n' "$ORIGINAL"
+kubectl get deployment "$DEPLOY" -n "$NS" -o yaml
+read -r -p 'Application Pod selector (key=value[,key=value]): ' SELECTOR
+kubectl get pods -n "$NS" -l "$SELECTOR" -o wide
+kubectl get hpa -n "$NS"
+
+If an autoscaler manages this Deployment, use another lab Deployment for this manual exercise. Check that the selector lists only the intended application Pods. Manual scaling changes the desired replica count; a manifest with another replica count can overwrite it when applied. ([kubernetes.io](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_scale/?utm_source=openai))
+
+TARGET=$((ORIGINAL + 2))
+kubectl scale deployment/"$DEPLOY" -n "$NS" --replicas="$TARGET"
+kubectl get deployment "$DEPLOY" -n "$NS"
+kubectl get pods -n "$NS" -l "$SELECTOR" -o wide
+kubectl wait -n "$NS" --for=condition=Ready pod -l "$SELECTOR" --timeout=120s
+
+A larger desired count is not the same as having all requested Pods Ready. If the wait fails, inspect the actual Pod state before testing. ([kubernetes.io](https://kubernetes.io/docs/tasks/run-application/scale-deployment/?utm_source=openai))
+
+read -r -p 'Application Service: ' SVC
+kubectl get service "$SVC" -n "$NS" -o yaml
+read -r -p 'Service port: ' SERVICE_PORT
+read -r -p 'Numeric application listening port: ' POD_PORT
+read -r -p 'Read-only request path, beginning with /: ' REQUEST_PATH
+kubectl run scale-client -n "$NS" --image=curlimages/curl:8.23.0 --restart=Never --command -- sleep 3600
+kubectl wait -n "$NS" --for=condition=Ready pod/scale-client --timeout=120s
+for i in 1 2 3 4 5 6 7 8 9 10; do printf 'Request %s: ' "$i"; kubectl exec -n "$NS" scale-client -- curl -fsS -o /dev/null -w '%{http_code}\n' "http://${SVC}:${SERVICE_PORT}${REQUEST_PATH}"; done
+
+The Service provides a stable destination for eligible application Pods. Successful Service requests alone do not identify which Pod answered. ([kubernetes.io](https://kubernetes.io/docs/concepts/services-networking/service/index.html?utm_source=openai))
+
+kubectl get pods -n "$NS" -l "$SELECTOR" -o wide
+for ip in $(kubectl get pods -n "$NS" -l "$SELECTOR" -o jsonpath='{range .items[*]}{.status.podIP}{" "}{end}'); do printf '%s: ' "$ip"; kubectl exec -n "$NS" scale-client -- curl -fsS -o /dev/null -w '%{http_code}\n' "http://${ip}:${POD_PORT}${REQUEST_PATH}"; done
+
+Direct Pod requests check each ready replica individually. An application Pod’s local memory or filesystem is not a shared store for other Pods. ([kubernetes.io](https://kubernetes.io/docs/concepts/services-networking/service/index.html?utm_source=openai))
+
+kubectl delete pod scale-client -n "$NS"
+kubectl scale deployment/"$DEPLOY" -n "$NS" --replicas="$ORIGINAL"
+kubectl wait -n "$NS" --for=condition=Ready pod -l "$SELECTOR" --timeout=120s
+kubectl get deployment "$DEPLOY" -n "$NS"
+
+Finally, check that the intended replica count in your version-controlled Deployment manifest agrees with the count you plan to keep. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/?source=post_page-----129a75b79d58--------------------------------&utm_source=openai))
+
+Verified course plan date: 2026-10-25

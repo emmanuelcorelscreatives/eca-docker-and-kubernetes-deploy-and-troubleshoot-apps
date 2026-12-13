@@ -1,0 +1,34 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Observe Probe Failures
+Resource: Probe observation commands
+Purpose: Capture the failure before changing the readiness port, test the application directly, and verify the correction.
+
+Create and inspect:
+kubectl create namespace probe-observe
+kubectl -n probe-observe apply -f probe-observe.yaml
+kubectl -n probe-observe get pods -l app=probe-observe -o wide
+kubectl -n probe-observe describe pod -l app=probe-observe
+kubectl -n probe-observe get events --sort-by=.lastTimestamp
+
+After a probe warning appears, preserve evidence:
+kubectl -n probe-observe get pods -l app=probe-observe -o wide > probe-status-before.txt
+kubectl -n probe-observe describe pod -l app=probe-observe > probe-pod-before.txt
+kubectl -n probe-observe get events --sort-by=.lastTimestamp > probe-events-before.txt
+
+In terminal one, leave running:
+kubectl -n probe-observe port-forward deployment/probe-observe 18080:80
+
+In terminal two:
+curl -I http://127.0.0.1:18080/
+Windows PowerShell alternative: curl.exe -I http://127.0.0.1:18080/
+
+Change only readinessProbe.httpGet.port in probe-observe.yaml from 8080 to 80. Then:
+kubectl -n probe-observe apply -f probe-observe.yaml
+kubectl -n probe-observe rollout status deployment/probe-observe --timeout=120s
+kubectl -n probe-observe get pods -l app=probe-observe -o wide
+kubectl -n probe-observe describe pod -l app=probe-observe
+
+Stop the port-forward with Ctrl+C. To remove the isolated workload:
+kubectl delete namespace probe-observe
+The three before-change text files remain in your local working directory.
+
+Verified course plan date: 2026-10-25

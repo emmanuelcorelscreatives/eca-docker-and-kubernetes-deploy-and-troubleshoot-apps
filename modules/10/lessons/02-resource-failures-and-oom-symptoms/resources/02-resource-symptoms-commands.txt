@@ -1,0 +1,19 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Resource Failures and OOM Symptoms
+Resource: resource-symptoms-commands
+Purpose: Run the isolated exercise, inspect each symptom, and remove its Pods.
+
+kubectl create namespace resource-lab
+kubectl apply -n resource-lab -f resource-symptoms.yaml
+kubectl get pods -n resource-lab
+kubectl describe pod -n resource-lab impossible-request
+kubectl get nodes -o custom-columns=NAME:.metadata.name,CPU:.status.allocatable.cpu,MEMORY:.status.allocatable.memory
+kubectl describe pod -n resource-lab cpu-pressure
+kubectl top pod cpu-pressure -n resource-lab --containers
+kubectl exec -n resource-lab cpu-pressure -- sh -c 'cat /sys/fs/cgroup/cpu.stat 2>/dev/null || cat /sys/fs/cgroup/cpu/cpu.stat 2>/dev/null || cat /sys/fs/cgroup/cpu,cpuacct/cpu.stat'
+# Wait a few seconds, then repeat the preceding kubectl exec command and compare nr_throttled.
+kubectl describe pod -n resource-lab memory-burst
+kubectl delete namespace resource-lab
+
+Use kubectl from a macOS terminal, Linux terminal, or Windows PowerShell. The cpu.stat command runs inside the Linux container. If Pod creation is rejected, inspect the apply error; rejection is distinct from a Pending Pod. kubectl top requires a working Metrics Server.
+
+Verified course plan date: 2026-10-25

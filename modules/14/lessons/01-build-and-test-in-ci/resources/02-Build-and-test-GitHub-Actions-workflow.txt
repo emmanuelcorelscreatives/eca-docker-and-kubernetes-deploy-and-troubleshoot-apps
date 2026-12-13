@@ -1,0 +1,40 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Build and Test in CI
+Resource: Build-and-test GitHub Actions workflow
+Purpose: Save as .github/workflows/build-test.yml. Builds and tests an image before saving and uploading its archive.
+
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build --tag course-app:ci .
+
+      - name: Test image
+        env:
+          APP_PORT: '8080'
+          HEALTH_PATH: /health
+        run: bash scripts/test-image.sh course-app:ci
+
+      - name: Save image
+        run: docker image save --output course-app.tar course-app:ci
+
+      - name: Upload tested image
+        uses: actions/upload-artifact@v7
+        with:
+          name: course-app-${{ github.run_id }}
+          path: course-app.tar
+          if-no-files-found: error
+
+Verified course plan date: 2026-10-25

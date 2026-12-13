@@ -1,0 +1,15 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 6: Prove Availability Behavior
+Resource: milestone6-evidence
+Purpose: Record observed behavior without substituting expected values for actual results.
+
+Slow startup: replacement Pod name and time observed; readiness while starting; EndpointSlice ready condition; Service request result before readiness; Service request result after readiness.
+
+Broken readiness path: Pod name; readiness-probe Event; RESTARTS at first check and later check; Service request result; saved milestone6-readiness.txt.
+
+Broken liveness path: Pod name; restart count before and after; liveness-probe and killing Events; previous-container log observation; saved milestone6-restart.txt.
+
+Shutdown and recovery: deleted Pod name; drain and completion lines, if observed, in milestone6-shutdown.txt; replacement rollout result; final Service request result.
+
+Retain milestone6.yaml, milestone6-readiness.txt, milestone6-restart.txt, milestone6-shutdown.txt, and milestone6-events.txt. Record any timeout or missing observation as a test needing investigation.
+
+Verified course plan date: 2026-10-25

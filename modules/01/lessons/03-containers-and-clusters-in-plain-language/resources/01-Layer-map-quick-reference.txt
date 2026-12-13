@@ -1,0 +1,12 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Containers and Clusters in Plain Language
+Resource: Layer map quick reference
+Purpose: Review the five roles while tracing a request through the application and datastore.
+
+Image — The packaged files used to start a container; one image can supply more than one running instance. ([docs.docker.com](https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/))
+Container — A runnable instance of an image, with its own lifecycle. ([docs.docker.com](https://docs.docker.com/get-started/docker-overview?utm_source=openai))
+Pod — Kubernetes’ smallest deployable unit; it holds one or more containers that share network resources. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/pods/))
+Deployment — Describes and maintains an intended set of application Pods. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/))
+Service — Provides a network destination for a selected set of Pods, even as individual Pods change. ([kubernetes.io](https://kubernetes.io/docs/concepts/services-networking/service/))
+Trace: request → application Service → application Pod and container → datastore network destination → datastore Pod and container → stored data → response.
+
+Verified course plan date: 2026-10-25

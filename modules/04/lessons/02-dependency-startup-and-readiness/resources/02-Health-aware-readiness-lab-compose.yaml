@@ -1,0 +1,39 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Dependency Startup and Readiness
+Resource: Health-aware readiness-lab compose.yaml
+Purpose: Replace the initial file with a database health check and a health-aware client dependency.
+
+Save as readiness-lab/compose.yaml, replacing the initial version:
+
+services:
+  db:
+    image: postgres:17
+    command: ["sh", "-c", "sleep 20; exec docker-entrypoint.sh postgres"]
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: example-only
+      POSTGRES_DB: appdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo", "-d", "appdb"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+      start_period: 30s
+
+  client:
+    image: postgres:17
+    environment:
+      PGPASSWORD: example-only
+    volumes:
+      - ./check-db.sh:/check-db.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "/check-db.sh"]
+
+volumes:
+  pgdata:
+
+
+Verified course plan date: 2026-10-25

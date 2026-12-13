@@ -1,0 +1,45 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 9: Review Cluster Access
+Resource: access-review.yaml
+Purpose: Lab-scoped identity and access manifest. Apply this version for the before tests; then remove "secrets" from the Role resources and reapply for the after tests.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: access-review
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: access-review-other
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: review-agent
+  namespace: access-review
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: review-agent
+  namespace: access-review
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "secrets"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: review-agent
+  namespace: access-review
+subjects:
+  - kind: ServiceAccount
+    name: review-agent
+    namespace: access-review
+roleRef:
+  kind: Role
+  name: review-agent
+  apiGroup: rbac.authorization.k8s.io
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,23 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Rollback and Verify
+Resource: Rollback evidence record
+Purpose: Capture the observed rollback and the repeated user-path check without confusing a rollout result with functional recovery.
+
+Save as rollback-evidence.txt.
+
+Cluster context:
+Namespace / Deployment / Service:
+Affected user action and expected result:
+Bad revision and first observed symptom:
+First useful evidence of the symptom:
+Known-good revision and record showing it passed:
+Image or Pod-template detail checked before rollback:
+Rollback command executed:
+Rollout status and available replicas observed:
+Image observed after rollback:
+Repeated user action, actual result, and comparison with expected result:
+Expected data still present? Observation:
+Confirmed trigger:
+Underlying defect, if established by evidence; otherwise mark unconfirmed:
+Relevant evidence location or issue reference:
+
+Verified course plan date: 2026-10-25

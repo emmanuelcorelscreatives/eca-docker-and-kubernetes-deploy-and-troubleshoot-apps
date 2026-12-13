@@ -1,0 +1,80 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Project 12: Deploy, Troubleshoot and Hand Over
+Resource: Final project acceptance and handover worksheet
+Purpose: Record reproducible deployment, diagnosis, persistence, rollback and second-operator evidence without inserting secrets.
+
+PROJECT IDENTITY
+Repository clone address: __________
+Source commit from git rev-parse HEAD: __________
+Lab cluster context: __________
+Namespace: __________
+App Deployment / Service: __________ / __________
+Release image reference and digest: __________
+Known-good image digest and rollout revision: __________
+
+ARCHITECTURE
+Attach the source-controlled diagram. Confirm that it shows the client route, app Service and workload, data workload, persistent claim, image reference and configuration sources. For each connection, name the corresponding manifest or configuration file: __________
+
+BUILD AND LOCAL CHECK
+Dockerfile and .dockerignore locations: __________
+Compose definition and local configuration method: __________
+Commands and start times: __________
+Record the outcome of docker compose config --quiet; the image build; docker compose up --build --wait --wait-timeout 120; docker compose ps; and a normal user request. For each: observed result, evidence location, and any correction: __________
+
+CLUSTER RELEASE
+Confirmed context and namespace: __________
+Manifest directory or controlled deployment job: __________
+Published artifact digest and source commit: __________
+Apply or job run ID, start time and outcome: __________
+Desired / available replicas: __________ / __________
+App readiness and health observation: __________
+Persistent claim name, status and data mount path: __________
+Service route, health request and observed response: __________
+Normal user action and observed response: __________
+
+PERSISTENCE AND BACKUP
+Backup location, date and restore instruction: __________
+Non-sensitive test record identifier: __________
+Readback before data-Pod replacement: __________
+Data controller and replaced Pod: __________
+Replacement ready at: __________
+Readback after replacement: __________
+If the record is missing, stop and record the claim, mount-path and recovery investigation: __________
+
+SEEDED INCIDENT
+First failing request, time and scope: __________
+Pod status, Events and focused log observation: __________
+Service selector, Pod labels and EndpointSlice observation: __________
+Evidence-backed cause: __________
+Smallest source-controlled correction and deployment reference: __________
+Repeated request and health result: __________
+
+RELEASE AND ROLLBACK
+Known-good revision and digest before test: __________
+Controlled bad release run ID and start time: __________
+Acceptance gate failure, evidence and detection time: __________
+Rollback trigger and operator command: __________
+Rollout completion time: __________
+Running image after rollback: __________
+Health, user-flow and persisted-record checks after rollback: __________
+Time from detection to verified recovery: __________
+Source-controlled desired state corrected and checked: __________
+
+ASSESSMENT
+Build quality (20%): artifact __________; observed check __________
+Deployment design (20%): artifact __________; observed check __________
+Operational diagnosis (25%): artifact __________; observed check __________
+Release safety (20%): artifact __________; observed check __________
+Handover quality (15%): artifact __________; observed check __________
+For any open check, owner and stop condition: __________
+
+SECOND-OPERATOR HANDOVER
+Operator and test time: __________
+Could identify running commit and image: __________
+Could repeat health and normal-user verification: __________
+Could locate backup and explain restore boundary: __________
+Could identify rollback trigger, command and verification: __________
+Missing access, unstated configuration or shell-history dependency: __________
+Runbook correction and repeat-check result: __________
+Evidence package location: __________
+
+Verified course plan date: 2026-10-25

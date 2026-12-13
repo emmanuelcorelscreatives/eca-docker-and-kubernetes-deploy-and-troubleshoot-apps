@@ -1,0 +1,23 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 2: Dependency Startup and Readiness
+Resource: Readiness demonstration commands
+Purpose: Run the initial failure test, apply the health-aware version, and test retries during a database restart.
+
+Run all commands from inside readiness-lab. Create the initial compose.yaml before the first group. Replace it with the health-aware compose.yaml and add check-db.sh before the second group.
+
+Initial start-order test:
+docker compose up -d
+docker compose ps -a
+docker compose logs client
+
+Health-aware startup test:
+docker compose down
+docker compose up -d
+docker compose ps -a
+docker compose logs client
+
+Client retry test; run the second command promptly after the first:
+docker compose restart db
+docker compose run --rm --no-deps client
+
+
+Verified course plan date: 2026-10-25

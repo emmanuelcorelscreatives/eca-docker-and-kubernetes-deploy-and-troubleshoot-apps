@@ -1,0 +1,144 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Graceful Shutdown and Signals
+Resource: Graceful-shutdown lab files and commands
+Purpose: Run the isolated Kubernetes replacement test and compare the client response with the old Pod’s shutdown sequence.
+
+Save the first block as server.js and the second as shutdown-demo.yaml. Run the commands from the directory containing both files, in the namespace selected by your kubectl context.
+
+server.js
+```js
+const http = require('node:http');
+let draining = false;
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/ready') {
+    res.writeHead(draining ? 503 : 200);
+    return res.end(draining ? 'draining' : 'ready');
+  }
+  if (req.url === '/drain') {
+    draining = true;
+    console.log('drain started');
+    return res.end('draining');
+  }
+  if (req.url === '/work') {
+    if (draining) {
+      res.writeHead(503);
+      return res.end('draining');
+    }
+    console.log('work started');
+    setTimeout(() => {
+      res.end('finished');
+      console.log('work finished');
+    }, 12000);
+    return;
+  }
+  res.writeHead(404);
+  res.end();
+});
+
+process.on('SIGTERM', () => {
+  draining = true;
+  console.log('SIGTERM: closing listener');
+  server.close(() => {
+    console.log('all requests finished');
+    process.exit(0);
+  });
+});
+
+server.listen(8080, '0.0.0.0', () => console.log('listening on 8080'));
+```
+
+shutdown-demo.yaml
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shutdown-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shutdown-demo
+  template:
+    metadata:
+      labels:
+        app: shutdown-demo
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: app
+          image: node:24-bookworm-slim
+          command: ["node", "/app/server.js"]
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - >-
+                    node -e 'require("node:http").get("http://127.0.0.1:8080/drain", r => r.resume())' && sleep 3
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: shutdown-demo-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shutdown-demo
+spec:
+  selector:
+    app: shutdown-demo
+  ports:
+    - port: 8080
+      targetPort: 8080
+```
+
+Setup:
+```sh
+kubectl create configmap shutdown-demo-code --from-file=server.js --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f shutdown-demo.yaml
+kubectl wait --for=condition=available deployment/shutdown-demo --timeout=90s
+```
+
+Terminal one, leave running:
+```sh
+kubectl logs -f deployment/shutdown-demo
+```
+
+Terminal two, start one client request:
+```sh
+kubectl run shutdown-client --image=node:24-bookworm-slim --restart=Never --command -- node -e 'const http=require("node:http");http.get("http://shutdown-demo:8080/work",r=>{let s="";r.on("data",c=>s+=c);r.on("end",()=>console.log("status",r.statusCode,"body",s))}).on("error",e=>{console.error(e.message);process.exitCode=1})'
+```
+
+As soon as terminal one prints `work started`, run in terminal two:
+```sh
+kubectl delete pod -l app=shutdown-demo --wait=false
+```
+
+Inspect after the client request finishes:
+```sh
+kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/shutdown-client --timeout=60s
+kubectl logs pod/shutdown-client
+kubectl wait --for=condition=available deployment/shutdown-demo --timeout=90s
+```
+
+Remove only these lab resources when finished:
+```sh
+kubectl delete pod shutdown-client --ignore-not-found
+kubectl delete -f shutdown-demo.yaml
+kubectl delete configmap shutdown-demo-code
+```
+
+Technical grounding: Kubernetes starts the termination grace period before running a preStop hook, and signals the container after that hook completes. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/?utm_source=openai)) Terminating endpoints are marked not ready for ordinary Service traffic. ([kubernetes.io](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/?utm_source=openai)) Node.js `server.close()` stops accepting connections without immediately ending an active response. ([nodejs.org](https://nodejs.org/api/http.html?utm_source=openai)) A Deployment replaces a deleted Pod to maintain its replica count. ([kubernetes.io](https://kubernetes.io/docs/concepts/architecture/self-healing/?utm_source=openai)) Kubernetes supports creating a ConfigMap from a file for this lab. ([kubernetes.io](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_configmap/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

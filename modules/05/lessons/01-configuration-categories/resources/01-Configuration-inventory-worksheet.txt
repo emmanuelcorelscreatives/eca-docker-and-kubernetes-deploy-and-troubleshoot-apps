@@ -1,0 +1,32 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Configuration Categories
+Resource: Configuration inventory worksheet
+Purpose: Classify each application item without recording sensitive values, then identify who uses it and whether it must outlive a container.
+
+# Configuration inventory
+
+Use one row per value or kind of data. Record the name of a credential or private key, never its contents. Replace the illustrative rows with items found in your project.
+
+| Item | Category | Consumer | Survive replacement? | Where found today |
+| --- | --- | --- | --- | --- |
+| App source files | Code | Web app | No; rebuild from reviewed source | |
+| Dependency manifest and Dockerfile | Build inputs | Image build | No; retain in project | |
+| App listen port | Ordinary configuration | Web app | No; retain chosen setting elsewhere | |
+| Datastore address | Ordinary configuration | Web app | No; retain chosen setting elsewhere | |
+| Datastore password, name only | Credential; restricted | Web app | No; retain protected value elsewhere | |
+| Public server certificate, if used | Certificate material; public | Connection endpoint | No; retain managed certificate elsewhere | |
+| Matching private key, name only, if used | Certificate material; restricted | Connection endpoint | No; retain protected key elsewhere | |
+| Datastore records | Runtime-generated state | Datastore | Yes | |
+| Rebuildable cache | Runtime-generated state | Web app | No, if safely rebuildable | |
+| Request logs | Runtime-generated state | Logging destination | Decide retention | |
+
+Add project-specific rows:
+
+| Item | Category | Consumer | Survive replacement? | Where found today |
+| --- | --- | --- | --- | --- |
+| | | | | |
+| | | | | |
+| | | | | |
+
+For each row, ask: Does it define behavior, select a runtime setting, grant access, establish a certified identity, or arise while the app runs? If the item is a file with mixed contents, classify its values individually and protect the file until its sensitive contents have been separated. Mark unknown consumers or retention needs for investigation rather than guessing.
+
+Verified course plan date: 2026-10-25

@@ -1,0 +1,20 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 5: Test Connectivity
+Resource: connectivity-lab/service.yaml
+Purpose: The deliberately misdirected Service; change only targetPort to 80 after recording the failed request.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: connect-web
+  namespace: connectivity-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: connect-web
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8080
+
+Verified course plan date: 2026-10-25

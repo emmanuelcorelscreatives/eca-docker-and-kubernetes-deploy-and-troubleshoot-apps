@@ -1,0 +1,14 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Pin and Scan Base Images
+Resource: Base-image inspection commands
+Purpose: Repeat the illustrated pull, metadata inspection, and local vulnerability scan.
+
+Illustrative official Python image; use the supported image family that matches your application.
+docker pull python:3.13-slim-bookworm
+docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Created}}' python:3.13-slim-bookworm
+docker image inspect --format '{{json .RepoDigests}}' python:3.13-slim-bookworm
+docker scout version
+docker scout cves --details local://python:3.13-slim-bookworm
+docker scout cves --only-fixed local://python:3.13-slim-bookworm
+A tag can move; a digest pins the selected image, so updating a pin requires a deliberate review. ([docs.docker.com](https://docs.docker.com/build/building/best-practices/?utm_source=openai)) The illustrated tag is listed for the official Python image, and Python 3.13 is in its supported release period. ([github.com](https://github.com/docker-library/official-images/blob/master/library/python?utm_source=openai)) Docker documents the image-inspection command and Scout’s local-image scan and fixable-finding filter. ([docs.docker.com](https://docs.docker.com/reference/cli/docker/image/inspect/?utm_source=openai))
+
+Verified course plan date: 2026-10-25

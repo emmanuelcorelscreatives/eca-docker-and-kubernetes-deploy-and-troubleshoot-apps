@@ -1,0 +1,14 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 1: Read and Write a Dockerfile
+Resource: Example Dockerfile
+Purpose: A complete reference for the Node.js example shown in the lesson; adapt the runtime, files, install command, port, and start command to the supplied application.
+
+FROM node:24-bookworm-slim
+WORKDIR /usr/src/app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EXPOSE 3000
+CMD ["node", "server.js"]
+
+
+Verified course plan date: 2026-10-25

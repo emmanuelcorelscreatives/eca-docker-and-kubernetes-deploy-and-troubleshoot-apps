@@ -1,0 +1,34 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Pause, Resume and Observe Status
+Resource: Pause-and-resume command sequence
+Purpose: Repeat the controlled rollout exercise and record observed state rather than assuming a particular result.
+
+Run against a local cluster. Stop if the initial rollout does not complete. Do not delete rollout-lab if you use that namespace for anything else.
+
+kubectl create namespace rollout-lab
+kubectl -n rollout-lab create deployment rollout-demo --image=nginx:1.30.6 --replicas=3
+kubectl -n rollout-lab rollout status deployment/rollout-demo --timeout=120s
+kubectl -n rollout-lab get deployment rollout-demo
+kubectl -n rollout-lab get rs -l app=rollout-demo
+kubectl -n rollout-lab rollout history deployment/rollout-demo
+kubectl -n rollout-lab rollout pause deployment/rollout-demo
+kubectl -n rollout-lab get deployment rollout-demo -o yaml
+kubectl -n rollout-lab rollout restart deployment/rollout-demo
+kubectl -n rollout-lab get deployment rollout-demo
+kubectl -n rollout-lab get rs -l app=rollout-demo
+kubectl -n rollout-lab rollout status deployment/rollout-demo --watch=false
+
+In a second terminal, start this watch before resuming:
+kubectl -n rollout-lab get deployment rollout-demo --watch
+
+In the first terminal:
+kubectl -n rollout-lab rollout resume deployment/rollout-demo
+kubectl -n rollout-lab get rs -l app=rollout-demo
+kubectl -n rollout-lab rollout status deployment/rollout-demo --timeout=120s
+kubectl -n rollout-lab get deployment rollout-demo
+kubectl -n rollout-lab get rs -l app=rollout-demo
+kubectl -n rollout-lab rollout history deployment/rollout-demo
+
+Stop the watch with Control-C. Record the revision before and after, and the READY, UP-TO-DATE, and AVAILABLE values before the pause and after completion. If you created the namespace solely for this exercise:
+kubectl delete namespace rollout-lab
+
+Verified course plan date: 2026-10-25

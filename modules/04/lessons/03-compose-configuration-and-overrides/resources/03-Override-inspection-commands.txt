@@ -1,0 +1,12 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 3: Compose Configuration and Overrides
+Resource: Override inspection commands
+Purpose: Commands for comparing the base and merged application models.
+
+docker compose -f compose.yaml config
+docker compose -f compose.yaml -f compose.dev.yaml config
+docker compose -f compose.yaml -f compose.dev.yaml config --quiet
+
+After inspecting the effective configuration, use the same ordered file list when starting the development stack:
+docker compose -f compose.yaml -f compose.dev.yaml up -d
+
+Verified course plan date: 2026-10-25

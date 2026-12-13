@@ -1,0 +1,23 @@
+Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Pin and Scan Base Images
+Resource: Base-image review record
+Purpose: Record the selected base image, scan evidence, response, and next review.
+
+Save as base-image-review.txt and replace the blanks with your own results.
+Review date: __________
+Application runtime requirement: __________
+Base image publisher and repository: __________
+Selected tag: __________
+Pulled repository digest, including sha256: __________
+Inspected operating system and architecture: __________
+Dockerfile FROM reference after review: __________
+Scan command and scan date: __________
+Finding identifier, if any: __________
+Affected package and installed version: __________
+Severity and fix availability: __________
+How this application could encounter the affected package: __________
+Decision and reason: __________
+Person responsible for the follow-up: __________
+Next review date: __________
+If the report lists no findings, write that observed result with the image digest, platform, and scan date; leave finding-specific fields marked not applicable.
+
+Verified course plan date: 2026-10-25
