@@ -476,3 +476,46 @@ sudo docker rm -f catalog-v1 && sudo docker rmi catalog-broken:v1
 ```
 - `docker exec` confirms `pwd` is `/app` and `id` is `uid=10001 gid=10001`.
 - `docker image history` maps every Dockerfile instruction 1-to-1 to its exact filesystem or metadata layer.
+
+### Lesson 9: Build Context, .dockerignore, Image Layers and the Build Cache
+
+Every `docker build` starts by streaming the **build context** (the trailing `.`) to BuildKit. Without a `.dockerignore` file, local clutter and secrets (`.env`, `.git`, `.venv`, local backups) bloat both the context transfer and the final image. Furthermore, because BuildKit chains each layer's cache hash to its parent layer, copying all files before installing dependencies invalidates the package-install cache on every single code edit.
+
+#### 1. Check local project folder size before building
+```bash
+du -sh . .env scratch app bin requirements.txt
+```
+- `du -sh` prints a human-readable summary (`-s` summary, `-h` human-readable) of each path.
+- **Why it matters:** Anything in this directory tree that is not excluded by `.dockerignore` gets streamed to BuildKit when you pass `.` as the build context.
+
+#### 2. Failure-first: build without `.dockerignore` and inspect leaked files
+```bash
+docker build --no-cache --progress=plain -f Dockerfile.bad-cache -t catalog-bad:v1 .
+docker run --rm catalog-bad:v1 ls -la /app /app/scratch
+```
+- `--no-cache` forces BuildKit to execute every step fresh; `--progress=plain` prints the exact `transferring context:` byte count (e.g., `125.88MB`).
+- `docker run --rm catalog-bad:v1 ls -la /app /app/scratch` proves `.env` and the 120 MB backup were baked into the `326MB` image.
+
+#### 3. Add a production `.dockerignore` and verify context drops to bytes
+```bash
+cat .dockerignore
+docker build --no-cache --progress=plain -f Dockerfile.bad-cache -t catalog-bad:v2 .
+docker run --rm catalog-bad:v2 ls -la /app
+```
+- Excludes `.git`, `.venv`, `.env`, `.secrets`, `__pycache__`, `*.sqlite*`, `tests`, `docs`, and `scratch` before BuildKit ever receives them.
+- **Why it matters:** Context transfer drops from `125.88MB` to `734B`, image size drops from `326MB` to `200MB`, and `.env` never enters the image.
+
+#### 4. Inspect read-only image layers and compare image sizes
+```bash
+docker image history catalog-good:v1
+docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep -E "REPOSITORY|catalog-"
+```
+- `docker image history` lists every layer from top (newest) to bottom (base image), showing each instruction's exact disk footprint (`COPY requirements.txt` 12.3 kB, `RUN pip install` 14.4 MB, `COPY app` 53.2 kB, `COPY bin` 20.5 kB).
+
+#### 5. Benchmark cache miss (`COPY . .` first) vs instant `CACHED` rebuild (`COPY requirements.txt` first)
+```bash
+echo "# edit 1" >> app/server.py && docker build --progress=plain -f Dockerfile.bad-cache -t catalog-bad:v2 .
+echo "# edit 2" >> app/server.py && docker build --progress=plain -f Dockerfile -t catalog-good:v1 .
+```
+- In `Dockerfile.bad-cache`, editing one comment in `app/server.py` invalidates `COPY . .` and forces `RUN pip install` to re-run from scratch.
+- In the Lesson 8 `Dockerfile`, `COPY requirements.txt ./` and `RUN pip install` both print `CACHED`, so only `COPY app` and `COPY bin` run and the rebuild finishes in `0.1s`.
