@@ -519,3 +519,52 @@ echo "# edit 2" >> app/server.py && docker build --progress=plain -f Dockerfile 
 ```
 - In `Dockerfile.bad-cache`, editing one comment in `app/server.py` invalidates `COPY . .` and forces `RUN pip install` to re-run from scratch.
 - In the Lesson 8 `Dockerfile`, `COPY requirements.txt ./` and `RUN pip install` both print `CACHED`, so only `COPY app` and `COPY bin` run and the rebuild finishes in `0.1s`.
+
+### Lesson 10: ENTRYPOINT vs CMD, Shell vs Exec Form, and Signals When a Container Stops
+
+How you write `ENTRYPOINT` and `CMD` decides which process becomes **PID 1** inside your container — and PID 1 is the only process that receives `SIGTERM` when Docker or Kubernetes stops the container. Shell form silently wraps your command in `/bin/sh -c`, which ignores `SIGTERM` and causes a 10-second hang followed by `SIGKILL` (**exit code 137**). JSON exec form puts your runtime directly at PID 1 so it drains cleanly in milliseconds (**exit code 0**).
+
+#### 1. Inspect shell form, exec form, and ENTRYPOINT + CMD in image metadata
+```bash
+docker inspect --format 'shell: Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}}' catalog-shell:v1
+docker inspect --format 'exec:  Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}}' catalog-exec:v1
+docker inspect --format 'ep:    Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}}' catalog-ep:v1
+```
+- Shell-form `CMD python -m app.server` becomes `["/bin/sh","-c","python -m app.server"]`.
+- Exec-form `CMD ["python","-m","app.server"]` launches Python directly with no shell wrapper.
+- Combined `ENTRYPOINT ["python","-m"]` + `CMD ["app.server"]` concatenates both JSON arrays at startup.
+
+#### 2. Failure-first: shell-form CMD hangs 10s on `docker stop` and exits 137
+```bash
+docker run -d --name cat-shell catalog-shell:v1
+docker exec cat-shell sh -c 'for p in 1 7; do [ -r /proc/$p/cmdline ] && printf "PID %s: %s\n" "$p" "$(tr "\0" " " < /proc/$p/cmdline)"; done'
+time docker stop cat-shell
+docker inspect --format 'cat-shell ExitCode={{.State.ExitCode}}' cat-shell
+```
+- PID 1 is `/bin/sh -c python -m app.server` and Python sits at PID 7.
+- `docker stop` waits the full 10-second grace period (~10.06s), escalates to `SIGKILL` (signal 9), and records `ExitCode=137` (`128 + 9`).
+
+#### 3. Fix: JSON exec form puts Python at PID 1 for instant graceful shutdown (exit 0)
+```bash
+docker run -d --name cat-exec catalog-exec:v1
+docker exec cat-exec sh -c 'printf "PID 1: %s\n" "$(tr "\0" " " < /proc/1/cmdline)"'
+time docker stop cat-exec
+docker inspect --format 'cat-exec ExitCode={{.State.ExitCode}}' cat-exec
+```
+- Python owns PID 1, catches `SIGTERM` (signal 15) in `app/server.py`, drains cleanly in ~0.14s, and exits with `ExitCode=0` (apps without a custom handler exit `143` = `128 + 15`).
+
+#### 4. Tune the grace period with `--timeout` / `--time`
+```bash
+docker run -d --name cat-shell-t2 catalog-shell:v1
+time docker stop --time 2 cat-shell-t2
+docker inspect --format 'cat-shell-t2 ExitCode={{.State.ExitCode}}' cat-shell-t2
+```
+- Cuts the wait from 10s to 2s (Docker 29 recommends `--timeout 2`), but still exits `137` because shell-form PID 1 ignores `SIGTERM`.
+
+#### 5. Override CMD vs override ENTRYPOINT at `docker run`
+```bash
+docker run --rm catalog-ep:v1 platform
+docker run --rm --entrypoint id catalog-ep:v1
+```
+- Trailing arguments (`platform`) replace only `CMD`, running `python -m platform`.
+- `--entrypoint id` replaces `ENTRYPOINT` itself, printing `uid=10001 gid=10001`.
