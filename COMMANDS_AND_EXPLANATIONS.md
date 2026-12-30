@@ -633,3 +633,200 @@ docker run --rm --entrypoint which catalog-multi:v1 gcc
 - **Verified outputs (Docker 29.10.2):**
   - `catalog-single:v1`: **328MB** (`195MB` gcc layer, `which gcc` -> `/usr/bin/gcc`, exit `0`)
   - `catalog-multi:v1`: **135MB** (**-59%**, `15.9MB` `/opt/venv` copy + `790B` app copy, `id` -> `uid=10001(appuser) gid=10001(appgroup)`, `which gcc` -> exit `1`)
+
+---
+
+## Lesson 12: BuildKit and Buildx — Build Secrets, Cache Mounts and Multi-Platform Images (Stage 3 Finale, 2027)
+
+**Resources:** [Lesson 12 files](stages/stage-03/lesson-12-buildkit-buildx/README.md), including the [challenge](stages/stage-03/lesson-12-buildkit-buildx/challenge/README.md) and [solution](stages/stage-03/lesson-12-buildkit-buildx/solution/README.md). Run commands from that lesson folder. Verified with Docker 29.10.2, Buildx 0.39.1, and BuildKit 0.35.2. The recorded lab uses `--network=host` because its isolated daemon has no bridge network; with a normal Docker installation, that option and its driver option can be omitted.
+
+This lesson continues from the Lesson 11 multi-stage Catalog App, saved here as `Dockerfile.base`. BuildKit executes the build; Buildx is the CLI used to select and control builders.
+
+### 1. Observe ARG and ENV leaking a dummy token
+```dockerfile
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+ARG BUILD_TOKEN
+RUN echo "Token: $BUILD_TOKEN" > /build/check.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+
+FROM python:3.12-slim AS runtime
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home appuser
+WORKDIR /app
+ARG BUILD_TOKEN
+ENV CATALOG_TOKEN=$BUILD_TOKEN
+RUN test -n "$CATALOG_TOKEN" && echo "Token present during runtime stage"
+ENV PATH="/opt/venv/bin:$PATH"
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appgroup /build/app ./app
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]
+```
+
+```bash
+ls -la
+nl -ba Dockerfile.leak | sed -n '16,22p'
+cat catalog_token.txt .dockerignore
+docker buildx build --builder default --network=host --progress=quiet -f Dockerfile.leak --build-arg BUILD_TOKEN="$(cat catalog_token.txt)" -t catalog-leak:v1 .
+docker image history --no-trunc catalog-leak:v1 --format '{{.CreatedBy}}' | grep demo-token
+docker image inspect catalog-leak:v1 --format '{{json .Config.Env}}' | tr ',' '\n' | grep CATALOG_TOKEN
+```
+
+- `ARG BUILD_TOKEN` accepts a build-time value and applies only to its own stage. `ENV CATALOG_TOKEN=$BUILD_TOKEN` stores that value in the image configuration.
+- `.dockerignore` keeps `catalog_token.txt` out of the context, but passing its contents with `--build-arg` still exposes the value.
+- **Verified output:** image history showed `demo-token-l12-not-real` in the ARG, ENV, and RUN records, and image inspection showed it in `Config.Env`. A multi-stage build does not remove secrets written into the final stage. Rotate any real credential that has leaked.
+
+### 2. Mount a required secret for one RUN step
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN --mount=type=secret,id=catalog_token,required=true \
+    test -s /run/secrets/catalog_token \
+    && echo "Secret available during build" \
+    && pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+
+FROM python:3.12-slim AS runtime
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home appuser
+WORKDIR /app
+ENV PATH="/opt/venv/bin:$PATH"
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appgroup /build/app ./app
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]
+```
+
+```bash
+nl -ba Dockerfile.secret | sed -n '1,13p'
+docker buildx build --builder default --network=host --progress=quiet -f Dockerfile.secret -t catalog-secret:v1 .; echo "Exit code: $?"
+docker buildx build --builder default --network=host --progress=plain -f Dockerfile.secret --secret id=catalog_token,src=catalog_token.txt -t catalog-secret:v1 . 2>&1 | grep -E 'Secret available|naming to|ERROR'
+docker image history --no-trunc catalog-secret:v1 --format '{{.CreatedBy}}' | grep demo-token || echo 'No demo token in image history'
+docker run --rm --network=none --entrypoint python catalog-secret:v1 -c "import os; print('Secret file exists:', os.path.exists('/run/secrets/catalog_token'))"
+```
+
+- The first-line syntax directive selects the Dockerfile frontend supporting RUN mounts.
+- `id=catalog_token` matches the Dockerfile mount to `--secret id=catalog_token,src=catalog_token.txt`. By default, BuildKit mounts the file at `/run/secrets/catalog_token`.
+- `required=true` stops the build if the secret is absent. The recorded failure was `secret catalog_token: not found`, exit code 1.
+- `test -s` checks that the file is nonempty; `&&` proceeds to pip only if that check succeeds. The `--no-cache-dir` option here disables pip's download cache.
+- **Verified output:** the supplied secret was available during the build, no dummy token appeared in image history, and the secret file did not exist in the running container.
+- Do not print secrets or write them into image files. Changing only a secret does not invalidate a cached RUN step. Give running applications their credentials at deployment time.
+
+### 3. Reuse pip downloads with a cache mount
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN --mount=type=secret,id=catalog_token,required=true \
+    --mount=type=cache,id=catalog-pip,target=/root/.cache/pip \
+    test -s /run/secrets/catalog_token \
+    && echo "pip cache contents:" && ls -A /root/.cache/pip \
+    && pip install --cache-dir /root/.cache/pip -r requirements.txt
+COPY app ./app
+
+FROM python:3.12-slim AS runtime
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home appuser
+WORKDIR /app
+ENV PATH="/opt/venv/bin:$PATH"
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appgroup /build/app ./app
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]
+```
+
+```bash
+nl -ba Dockerfile | sed -n '1,14p'
+cat requirements.txt
+docker buildx build --builder default --network=host --progress=plain --secret id=catalog_token,src=catalog_token.txt -t catalog-cache:v1 . 2>&1 | grep -E 'pip cache|Downloading flask-[0-9].*whl |Using cached flask-[0-9].*whl |Successfully installed|naming to|ERROR'
+echo 'itsdangerous==2.2.0' >> requirements.txt
+docker buildx build --builder default --network=host --progress=plain --secret id=catalog_token,src=catalog_token.txt -t catalog-cache:v1 . 2>&1 | grep -E 'pip cache|Downloading flask-[0-9].*whl |Using cached flask-[0-9].*whl |Successfully installed|naming to|ERROR'
+docker buildx build --builder default --network=host --progress=quiet --target builder --secret id=catalog_token,src=catalog_token.txt -t catalog-cache-builder:v1 . && docker run --rm --network=none --entrypoint python catalog-cache-builder:v1 -c "import os; print('pip cache in image:', os.path.exists('/root/.cache/pip'))"
+```
+
+- The second mount attaches the persistent builder cache `catalog-pip` at `/root/.cache/pip`. Pip is directed to the same directory with `--cache-dir`.
+- The Docker layer cache skips an unchanged step entirely. A download cache helps when the step must run again because the requirements changed.
+- **Verified output:** the first build downloaded Flask. After adding `itsdangerous==2.2.0`, pip reran and reported `Using cached flask-3.1.0-py3-none-any.whl`. The cached pip directory was absent from the builder image.
+- Restore the original requirements before continuing: `printf 'flask==3.1.0\n' > requirements.txt`.
+
+### 4. Create a dedicated Buildx builder
+```bash
+docker buildx version
+docker buildx ls
+docker buildx build --builder default --platform linux/amd64,linux/arm64 -f Dockerfile.multi . 2>&1 | tail -3
+docker buildx create --name catalog-builder --driver docker-container --driver-opt image=moby/buildkit:v0.35.2,network=host --bootstrap
+docker buildx ls
+nl -ba Dockerfile.multi | sed -n '1,9p'
+nl -ba cross_install.py | sed -n '1,25p'
+```
+
+- The default docker driver in this lab failed with `Multi-platform build is not supported for the docker driver.`
+- `--driver docker-container` starts a separate BuildKit container. The driver options pin its BuildKit image and configure lab networking, while `--bootstrap` starts it immediately.
+- `--builder catalog-builder` selects this builder for one command without changing the default builder.
+- `FROM --platform=$BUILDPLATFORM` runs the downloader on the build machine. Declare `ARG TARGETOS` and `ARG TARGETARCH` to use the automatic target values inside that stage.
+- `cross_install.py` tells pip which binary wheels to download. This matters because MarkupSafe includes compiled code. Downloading without those target options on amd64 previously placed an x86-64 MarkupSafe library in the arm64 image.
+
+### 5. Export and inspect a multi-platform image
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS downloader
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /build
+COPY requirements.txt cross_install.py ./
+RUN --mount=type=secret,id=catalog_token,required=true \
+    test -s /run/secrets/catalog_token \
+    && python cross_install.py
+
+FROM python:3.12-slim AS runtime
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /app
+ENV PYTHONPATH=/opt/packages TARGET_PLATFORM=$TARGETOS/$TARGETARCH
+COPY --from=downloader /packages /opt/packages
+COPY app ./app
+USER 10001:10001
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]
+```
+
+```bash
+nl -ba Dockerfile.multi | sed -n '12,24p'
+docker buildx build --builder catalog-builder --progress=plain --platform linux/amd64,linux/arm64 -f Dockerfile.multi --secret id=catalog_token,src=catalog_token.txt --output type=oci,dest=/tmp/catalog-multiplatform.tar -t catalog-multiplatform:v1 . 2>&1 | grep -E 'Target:|Build machine:|Downloading markupsafe.*whl$|manifest list|ERROR'
+nl -ba inspect_oci.py | sed -n '1,18p'
+python3 inspect_oci.py /tmp/catalog-multiplatform.tar
+docker buildx build --builder catalog-builder --progress=quiet --platform linux/amd64 -f Dockerfile.multi --secret id=catalog_token,src=catalog_token.txt --load -t catalog-amd64:v1 .
+docker run --rm --network=none --entrypoint python catalog-amd64:v1 -c "import os, app.server; print(os.environ['TARGET_PLATFORM']); print(app.server.app.test_client().get('/health').get_json())"
+```
+
+- The runtime `FROM` omits a platform, so each variant receives the Python base image for its target. It contains no RUN instruction, avoiding the need to execute ARM code on this amd64 host.
+- `--output type=oci,dest=...` writes both platforms into a local OCI archive. `inspect_oci.py` follows the OCI index to each manifest, configuration, and layer, then reads the architecture field of ELF binary headers.
+- **Verified output:** amd64 contained x86-64 Python and MarkupSafe; arm64 contained AArch64 versions. Additional attestation manifests describe provenance. The loaded amd64 image returned health status `ok` as UID 10001. The arm64 image was inspected but not executed because this lab had no ARM emulator.
+- In production, use `--push` to publish multiple platforms to a registry, test each architecture, and prune old builder caches periodically.
+
+Restore the requirements file after the cache demonstration with `printf 'flask==3.1.0\n' > requirements.txt`, and remove the lesson builder when finished with `docker buildx rm catalog-builder`.

@@ -1,0 +1,26 @@
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+ARG BUILD_TOKEN
+RUN echo "Token: $BUILD_TOKEN" > /build/check.txt
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+
+FROM python:3.12-slim AS runtime
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home appuser
+WORKDIR /app
+ARG BUILD_TOKEN
+ENV CATALOG_TOKEN=$BUILD_TOKEN
+RUN test -n "$CATALOG_TOKEN" && echo "Token present during runtime stage"
+ENV PATH="/opt/venv/bin:$PATH"
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appgroup /build/app ./app
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]

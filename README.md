@@ -59,3 +59,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 ### Published / In-Production Lessons
 
 - **Stage 1, Lesson 1:** [Containers vs Virtual Machines: Images, Containers, Registries and Orchestrators](stages/stage-01/lesson-01-containers-vs-virtual-machines/README.md)
+- **Stage 3, Lesson 12:** [BuildKit and Buildx — Build Secrets, Cache Mounts and Multi-Platform Images (2027)](stages/stage-03/lesson-12-buildkit-buildx/README.md)
