@@ -931,3 +931,75 @@ docker network ls
 
 - When `getent hosts` resolves an IP yet `wget` returns `Connection refused`, check the target process bind address: listening on `127.0.0.1` accepts only same-container traffic; listening on `0.0.0.0` accepts peer container traffic.
 - `docker network prune -f` removes all unused user-defined networks while preserving the three built-in defaults (`bridge`, `host`, `none`).
+
+---
+
+## Lesson 14: Bind Mounts, Named Volumes and tmpfs: Where Container Data Really Lives
+
+**Stage 4 — Verified on Docker Engine 29.10.2**  
+Lab files: [`stages/stage-04/lesson-14-bind-mounts-volumes-tmpfs/`](stages/stage-04/lesson-14-bind-mounts-volumes-tmpfs/)
+
+### 1. Ephemeral Writable Layer (`docker diff` and Data Loss on `docker rm`)
+
+```bash
+docker volume ls
+docker run --name ephemeral-app alpine:3.21 sh -c 'mkdir -p /var/lib/catalog && echo "order-1001,created" > /var/lib/catalog/orders.txt && cat /var/lib/catalog/orders.txt'
+docker diff ephemeral-app
+docker rm -f ephemeral-app
+docker run --rm alpine:3.21 cat /var/lib/catalog/orders.txt
+```
+
+- `docker diff` lists filesystem changes in the container's writable layer (`A` = added, `C` = changed).
+- Removing the container with `docker rm -f` destroys its writable layer permanently; a fresh container from the same image has no `/var/lib/catalog/orders.txt`.
+
+### 2. Bind Mounts: Two-Way Host Sync and Read-Only Protection
+
+```bash
+docker run --rm --mount type=bind,source="$PWD/app-config",target=/etc/catalog alpine:3.21 sh -c 'cat /etc/catalog/settings.env && echo "written-from-container" > /etc/catalog/container-note.txt'
+cat app-config/container-note.txt
+docker run --rm --mount type=bind,source="$PWD/app-config",target=/etc/catalog,readonly alpine:3.21 sh -c 'head -n 2 /etc/catalog/settings.env && touch /etc/catalog/blocked.txt'
+rm -f app-config/container-note.txt
+```
+
+- Bind mounts map a specific host directory directly into the container for immediate two-way synchronization.
+- Adding `readonly` blocks container writes with `Read-only file system` while keeping config files readable.
+
+### 3. Named Volumes: Persistent Storage Managed by Docker
+
+```bash
+docker volume create catalog-data
+docker volume inspect catalog-data --format '{{.Name}} | driver={{.Driver}} | mountpoint={{.Mountpoint}}'
+docker run --name writer-1 --mount type=volume,source=catalog-data,target=/data alpine:3.21 sh -c 'echo "catalog-record-2027" > /data/records.log && cat /data/records.log'
+docker rm -f writer-1
+docker run --name reader-2 --mount type=volume,source=catalog-data,target=/data alpine:3.21 cat /data/records.log
+docker inspect --format '{{range .Mounts}}type={{.Type}} name={{.Name}} dst={{.Destination}} rw={{.RW}}{{end}}' reader-2
+docker rm -f reader-2
+```
+
+- Named volumes live under Docker's data root (`Mountpoint`) with an independent lifecycle: data written by `writer-1` survives `docker rm -f writer-1` and is read untouched by `reader-2`.
+
+### 4. `tmpfs` In-Memory Mounts: RAM-Only Storage with Size Caps
+
+```bash
+docker run -d --name tmpfs-app --mount type=tmpfs,destination=/run/scratch,tmpfs-size=16m alpine:3.21 sleep 300
+docker exec tmpfs-app df -h /run/scratch
+docker exec tmpfs-app sh -c 'echo "ephemeral-session-key" > /run/scratch/session.key && cat /run/scratch/session.key'
+docker diff tmpfs-app
+docker restart tmpfs-app
+docker exec tmpfs-app ls -la /run/scratch
+docker rm -f tmpfs-app
+```
+
+- `tmpfs-size=16m` caps the RAM filesystem at 16 MiB.
+- Files written inside `/run/scratch` never enter the container's writable layer on disk and vanish completely on `docker restart` or `docker stop`.
+
+### 5. Explicit `--mount` Fail-Fast Behavior and Volume Cleanup
+
+```bash
+docker run --rm --mount type=bind,source=/tmp/l14-lab/missing-dir,target=/data alpine:3.21 ls /data
+docker volume ls
+docker volume rm catalog-data
+docker volume ls
+```
+
+- Unlike `-v`, `--mount type=bind` fails loudly if the host source path does not exist, catching path typos before they silently create empty directories.
