@@ -830,3 +830,104 @@ docker run --rm --network=none --entrypoint python catalog-amd64:v1 -c "import o
 - In production, use `--push` to publish multiple platforms to a registry, test each architecture, and prune old builder caches periodically.
 
 Restore the requirements file after the cache demonstration with `printf 'flask==3.1.0\n' > requirements.txt`, and remove the lesson builder when finished with `docker buildx rm catalog-builder`.
+
+---
+
+## Lesson 13: Docker Networks and Container DNS: Bridge, Host, None and User-Defined Networks
+
+**Stage 4 Opener — Verified on Docker Engine 29.10.2**  
+Lab files: [`stages/stage-04/lesson-13-docker-networks-dns/`](stages/stage-04/lesson-13-docker-networks-dns/)
+
+### 1. Build the Minimal Lab Responders
+
+```bash
+cd stages/stage-04/lesson-13-docker-networks-dns
+docker build -f Dockerfile.api -t catalog-api:v1 .
+docker build -f Dockerfile.db -t catalog-db:v1 .
+```
+
+- `catalog-api:v1` listens on `0.0.0.0:8080` and returns JSON on `/health`.
+- `catalog-db:v1` listens on `0.0.0.0:5432` and returns JSON on `/status`.
+
+### 2. Default Bridge: Missing Container DNS vs Raw IP Connectivity
+
+```bash
+docker network ls
+docker run -d --name catalog-api catalog-api:v1
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' catalog-api
+docker run --rm alpine:3.21 grep -E '^(nameserver|options)' /etc/resolv.conf
+docker run --rm alpine:3.21 wget -T 2 -qO- http://catalog-api:8080/health
+docker run --rm alpine:3.21 wget -T 2 -qO- http://172.17.0.2:8080/health
+docker rm -f catalog-api
+```
+
+- Containers started without `--network` attach to the default `bridge` (`docker0`) and inherit the host's `/etc/resolv.conf`.
+- Calling `http://catalog-api:8080/health` fails because the host resolver does not know container names, while calling `http://172.17.0.2:8080/health` succeeds immediately.
+- Never hardcode container IPs; they change when containers restart or recreate.
+
+### 3. User-Defined Bridge and Embedded DNS (`127.0.0.11`)
+
+```bash
+docker network create --driver bridge --subnet 172.28.0.0/24 catalog-net
+docker network inspect catalog-net --format '{{.Name}} | {{.Driver}} | {{(index .IPAM.Config 0).Subnet}} | gw={{(index .IPAM.Config 0).Gateway}}'
+docker run -d --name catalog-api --network catalog-net --network-alias api catalog-api:v1
+docker run --rm --network catalog-net alpine:3.21 grep -E '^(nameserver|options)' /etc/resolv.conf
+docker run --rm --network catalog-net alpine:3.21 sh -c 'getent hosts catalog-api && getent hosts api'
+docker run --rm --network catalog-net alpine:3.21 wget -T 2 -qO- http://catalog-api:8080/health
+docker run --rm --network catalog-net alpine:3.21 wget -T 2 -qO- http://api:8080/health
+docker rm -f catalog-api && docker network rm catalog-net
+```
+
+- Every user-defined bridge configures `nameserver 127.0.0.11` and `options ndots:0` inside attached containers.
+- Docker's embedded DNS server resolves both container names (`catalog-api`) and `--network-alias` names (`api`) to the container's current IP (`172.28.0.2`).
+
+### 4. Multi-Tier Isolation, `--internal`, and Dynamic `docker network connect`
+
+```bash
+docker network create --driver bridge --subnet 172.28.1.0/24 app-net
+docker network create --driver bridge --internal --subnet 172.29.0.0/24 db-net
+docker network inspect db-net --format '{{.Name}} | internal={{.Internal}} | subnet={{(index .IPAM.Config 0).Subnet}}'
+docker run -d --name app-api --network app-net catalog-api:v1
+docker run -d --name catalog-db --network db-net catalog-db:v1
+docker run --rm --network app-net alpine:3.21 wget -T 2 -qO- http://catalog-db:5432/status
+docker network connect db-net app-api
+docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}' app-api
+docker exec app-api wget -T 2 -qO- http://catalog-db:5432/status
+docker network disconnect db-net app-api
+docker rm -f app-api catalog-db && docker network rm app-net db-net
+```
+
+- `--internal` removes the external gateway route so database containers cannot initiate outbound internet connections.
+- Clients on `app-net` cannot resolve or reach `catalog-db` on `db-net`.
+- `docker network connect db-net app-api` attaches a second interface to the running API container without restarting it, bridging the two tiers cleanly.
+
+### 5. Comparing `--network none` and `--network host`
+
+```bash
+docker run --rm --network none alpine:3.21 ip addr
+docker run --rm --network none alpine:3.21 wget -T 2 -qO- http://1.1.1.1
+docker run --rm --network host alpine:3.21 ip addr | head -n 10
+docker run -d --rm --name host-api --network host catalog-api:v1
+curl -s http://127.0.0.1:8080/health
+docker rm -f host-api
+```
+
+- `--network none` provides only loopback (`127.0.0.1`) with zero external interfaces (`Network unreachable`) — ideal for offline batch or untrusted workloads.
+- `--network host` shares the Linux host network stack directly with zero NAT and no `-p` port publishing required.
+
+### 6. Troubleshooting Loopback Bind (`127.0.0.1` vs `0.0.0.0`) and Pruning Unused Networks
+
+```bash
+docker network create --driver bridge --subnet 172.31.0.0/24 debug-net
+docker run -d --name loopback-api --network debug-net -v "$PWD/loopback.conf:/etc/nginx/conf.d/default.conf:ro" catalog-api:v1
+docker run -d --name healthy-api --network debug-net catalog-api:v1
+docker run --rm --network debug-net alpine:3.21 getent hosts loopback-api
+docker run --rm --network debug-net alpine:3.21 wget -T 2 -qO- http://loopback-api:8080/health
+docker run --rm --network debug-net alpine:3.21 wget -T 2 -qO- http://healthy-api:8080/health
+docker rm -f loopback-api healthy-api
+docker network prune -f
+docker network ls
+```
+
+- When `getent hosts` resolves an IP yet `wget` returns `Connection refused`, check the target process bind address: listening on `127.0.0.1` accepts only same-container traffic; listening on `0.0.0.0` accepts peer container traffic.
+- `docker network prune -f` removes all unused user-defined networks while preserving the three built-in defaults (`bridge`, `host`, `none`).
