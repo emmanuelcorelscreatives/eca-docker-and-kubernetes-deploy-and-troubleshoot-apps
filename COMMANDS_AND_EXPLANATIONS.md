@@ -568,3 +568,68 @@ docker run --rm --entrypoint id catalog-ep:v1
 ```
 - Trailing arguments (`platform`) replace only `CMD`, running `python -m platform`.
 - `--entrypoint id` replaces `ENTRYPOINT` itself, printing `uid=10001 gid=10001`.
+
+---
+
+## Lesson 11: Multi-Stage Builds — Small, Clean Runtime Images for the Catalog App
+
+**Goal:** Split the Catalog App into a named `builder` stage (with `gcc` and `libc6-dev`) and a slim, non-root `runtime` stage (`appuser`, UID `10001`), diagnose a real `ModuleNotFoundError` crash when `/opt/venv` is not copied across stages, shrink the final image from **328MB** to **135MB (-59%)**, and target the `builder` stage directly for CI with `--target`.
+
+### 1. Build and inspect the single-stage baseline (carries `gcc` in production)
+```bash
+docker build -f Dockerfile.single -t catalog-single:v1 .
+docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep -E "REPOSITORY|catalog-"
+docker run --rm --entrypoint which catalog-single:v1 gcc
+```
+- **Why:** `catalog-single:v1` weighs **328MB** and prints `/usr/bin/gcc` (exit `0`) because `apt-get install gcc libc6-dev` stays in a **195MB** layer inside the final image.
+
+### 2. Failure-first: missing `COPY --from=builder` for `/opt/venv`
+```bash
+docker build -f Dockerfile.broken -t catalog-broken:v1 .
+docker run --rm catalog-broken:v1
+```
+- **What happens:** Python crashes immediately with `ModuleNotFoundError: No module named 'flask'` and **`ExitCode=1`** because the runtime stage set `ENV PATH="/opt/venv/bin:$PATH"` without copying `/opt/venv` from `builder`.
+
+### 3. Fix with `COPY --from=builder --chown=appuser:appgroup` and non-root `USER appuser`
+```dockerfile
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+
+FROM python:3.12-slim AS runtime
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid 10001 --create-home appuser
+WORKDIR /app
+ENV PATH="/opt/venv/bin:$PATH"
+COPY --from=builder --chown=appuser:appgroup /opt/venv /opt/venv
+COPY --from=builder --chown=appuser:appgroup /build/app ./app
+USER appuser
+EXPOSE 8080
+ENTRYPOINT ["python", "-m"]
+CMD ["app.server"]
+```
+
+### 4. Build the multi-stage runtime image and target the `builder` stage for CI
+```bash
+docker build -f Dockerfile -t catalog-multi:v1 .
+docker build --target builder -f Dockerfile -t catalog-builder:v1 .
+```
+- **Why:** `--target builder` stops BuildKit at Stage 1 (`335MB`) so CI pipelines can run linters and `pytest` without maintaining a second Dockerfile, while the default build ships only the **135MB** `runtime` stage.
+
+### 5. Compare image sizes, layer history, non-root UID, and absence of `gcc`
+```bash
+docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep -E "REPOSITORY|catalog-"
+docker image history catalog-single:v1 --format "table {{.Size}}\t{{.CreatedBy}}"
+docker image history catalog-multi:v1  --format "table {{.Size}}\t{{.CreatedBy}}"
+docker run --rm --entrypoint id catalog-multi:v1
+docker run --rm --entrypoint which catalog-multi:v1 gcc
+```
+- **Verified outputs (Docker 29.10.2):**
+  - `catalog-single:v1`: **328MB** (`195MB` gcc layer, `which gcc` -> `/usr/bin/gcc`, exit `0`)
+  - `catalog-multi:v1`: **135MB** (**-59%**, `15.9MB` `/opt/venv` copy + `790B` app copy, `id` -> `uid=10001(appuser) gid=10001(appgroup)`, `which gcc` -> exit `1`)
