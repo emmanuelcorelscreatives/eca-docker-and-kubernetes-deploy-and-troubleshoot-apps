@@ -1,7 +1,0 @@
-Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 6: Milestone 7: Replace the Data Pod
-Resource: Milestone 7 evidence checklist
-Purpose: Record the observations that establish replacement, persistence, and a usable logical restore.
-
-Run in a lab where interrupting the data Pod is acceptable. Record the namespace, StatefulSet, Pod, database, role, and persistent claim actually used. Save the original project storage manifest and captured live StatefulSet and claim configuration. Before deletion: confirm the claim is Bound, save a nonempty before.txt containing the seeded marker, record pod-before.uid, and create appdb.dump outside the tested volume. Replacement: delete only the Pod without force, wait for a new Ready Pod, and record pod-after.uid. Verify the two Pod identifiers differ and before.txt matches after.txt. Restore: create a fresh test database, restore appdb.dump with error stopping enabled, confirm the restore finishes without error, and compare restored.txt with before.txt. Keep the archive and evidence private; inspect captured configuration before sharing it. A missing row, unchanged Pod identifier, failed restore, or failed comparison is not a pass.
-
-Verified course plan date: 2026-10-25

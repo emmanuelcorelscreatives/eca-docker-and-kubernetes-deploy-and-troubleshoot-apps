@@ -1,7 +1,0 @@
-Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 5: Logs and One-Off Commands
-Resource: Command reference notes
-Purpose: Off-screen source grounding for the commands and migration example.
-
-Docker documents service-name inspection with compose config --services. ([docs.docker.com](https://docs.docker.com/reference/cli/docker/compose/config?utm_source=openai)) Docker documents running-container status with compose ps. ([docs.docker.com](https://docs.docker.com/reference/cli/docker/compose/ps/?utm_source=openai)) Docker documents the logs time, tail, timestamp, and follow options. ([docs.docker.com](https://docs.docker.com/reference/cli/docker/compose/logs/)) Docker distinguishes compose exec in a running container from compose run in a new one-off container. ([docs.docker.com](https://docs.docker.com/reference/cli/docker/compose/exec/)) Django documents python manage.py migrate for projects using its migration system. ([docs.djangoproject.com](https://docs.djangoproject.com/en/5.2/intro/tutorial02/?utm_source=openai))
-
-Verified course plan date: 2026-10-25

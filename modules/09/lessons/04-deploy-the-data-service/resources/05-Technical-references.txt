@@ -1,7 +1,0 @@
-Docker and Kubernetes: Deploy and Troubleshoot Apps — Lesson 4: Deploy the Data Service
-Resource: Technical references
-Purpose: Grounding for the image data path, probe behavior, Service routing, Deployment strategy, and connection test.
-
-The PostgreSQL official image specifies the PostgreSQL 17 data-volume mount path and initialization settings. ([hub.docker.com](https://hub.docker.com/_/postgres?utm_source=openai)) Kubernetes documents how startup, readiness, and liveness probes affect a Pod. ([kubernetes.io](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-probes/?utm_source=openai)) Kubernetes documents Service selectors, internal access, and DNS discovery. ([kubernetes.io](https://kubernetes.io/docs/concepts/services-networking/service/index.html?utm_source=openai)) Kubernetes documents the Deployment Recreate strategy. ([kubernetes.io](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/?source=post_page-----8db6c301b18--------------------------------&utm_source=openai)) PostgreSQL documents what pg_isready checks and why it does not authenticate a login. ([postgresql.org](https://www.postgresql.org/docs/current/app-pg-isready.html?utm_source=openai))
-
-Verified course plan date: 2026-10-25
