@@ -54,3 +54,93 @@ ip -brief link show
 ```
 - `ip -brief link show` prints a compact one-line summary of each network interface (`lo`, `eth0`, bridge interfaces, etc.) and its link state.
 - **Why it matters:** Each container gets its own virtual network namespace (`net`) connected to a host bridge via a `veth` pair—without emulating virtual NIC hardware like a VM hypervisor does.
+
+
+### Lesson 2: Meet the Catalog App — The Project We Package, Deploy, Break and Repair
+
+Lesson 2 reads the Catalog Python web application before any Dockerfile or Kubernetes manifest. The app lives in `app/` and is backed by PostgreSQL in containers, with an explicit SQLite adapter for offline tests. Download the course repository from the Udemy resources and work from the repository root.
+
+#### 1. Inspect the repository layout
+```bash
+ls -la
+ls -la app bin tests
+```
+- `app/` holds `server.py`, `store.py`, and `records.py`.
+- `bin/` holds the seed helpers, and `tests/` holds the 12 automated tests.
+- **Why it matters:** You should know which file owns HTTP handling, which file owns storage, and which file seeds fixtures before you package the app.
+
+#### 2. Failure first: default PostgreSQL boot without a password file
+```bash
+timeout 3 python3 -m app.server
+```
+- With no environment variables, the app expects PostgreSQL and `DB_PASSWORD_FILE`.
+- It prints `listening on port 8080` and `datastore initialization unavailable; retrying`.
+- **Why it matters:** The process stays alive and retries instead of crashing or printing connection secrets.
+
+#### 3. Failure first: SQLite refuses an in-memory database
+```bash
+DB_BACKEND=sqlite python3 -c "from app.store import Store; Store()"
+```
+- This raises `ValueError: SQLite requires an explicit persistent test file`.
+- **Why it matters:** Even the offline test adapter refuses silent in-memory data loss.
+
+#### 4. Read the server, store, and seed modules line by line
+```bash
+nl -ba app/server.py | sed -n '1,65p'
+nl -ba app/server.py | sed -n '66,127p'
+nl -ba app/store.py | sed -n '1,75p'
+cat requirements.txt
+nl -ba app/records.py | sed -n '1,25p'
+```
+- `nl -ba` numbers every line, and `sed -n` prints only the requested range.
+- `app/server.py` separates `/health/live`, `/health/startup`, and `/health/ready`, validates PUT bodies, and drains on SIGTERM.
+- `app/store.py` reads the database password from `DB_PASSWORD_FILE` and uses `pg_advisory_xact_lock(808001)` so two replicas can boot together.
+- `requirements.txt` has one runtime dependency: `psycopg[binary]==3.2.9`.
+- **Why it matters:** Scoped line ranges keep a walkthrough readable and match the lines named in the lesson.
+
+#### 5. Run the Catalog app locally on SQLite
+```bash
+DB_BACKEND=sqlite SQLITE_PATH=/tmp/catalog_l2.db APP_PORT=18082 python3 -m app.server
+```
+- The server prints `listening on port 18082`.
+- **Why it matters:** SQLite lets you exercise the HTTP API before Docker and PostgreSQL are installed in Lesson 3.
+
+#### 6. Check the three health probes and the root path
+```bash
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/health/live
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/health/startup
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/health/ready
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/
+```
+- Before seeding, the verified responses are `live [HTTP 200]`, `started [HTTP 200]`, `ready [HTTP 200]`, and `{"title": "Catalog", "sample": null} [HTTP 200]`.
+- **Why it matters:** Liveness, startup, and readiness are separate so a database blip does not look like a dead process.
+
+#### 7. Seed the fixtures and read the root path again
+```bash
+DB_BACKEND=sqlite SQLITE_PATH=/tmp/catalog_l2.db python3 -m app.records seed
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/
+```
+- Seed prints `seed verified: Milestone 2 sample; release-sentinel-v1`.
+- The root path then returns `{"title": "Catalog", "sample": "Milestone 2 sample"} [HTTP 200]`.
+- **Why it matters:** Seeding is idempotent and does not overwrite records that already exist.
+
+#### 8. Pause and predict, then verify the defensive PUT responses
+```bash
+curl -sS -X PUT -H "Content-Type: application/json" -d "hello" -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/records/lesson-02
+curl -sS -X PUT -H "Content-Type: text/plain" -d "hello" -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/records/bad.key
+curl -sS -X PUT -H "Content-Type: text/plain" -d "Catalog app verified locally" -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/records/lesson-02
+curl -sS -w " [HTTP %{http_code}]\n" http://127.0.0.1:18082/records/lesson-02
+```
+- JSON content type returns `use text/plain [HTTP 415]`.
+- A key containing a dot returns `invalid record [HTTP 400]`.
+- A valid PUT returns `stored [HTTP 200]`, and the following GET returns `Catalog app verified locally [HTTP 200]`.
+- **Why it matters:** The server rejects bad input with a specific status instead of storing it.
+
+#### 9. Stop cleanly and run the test suite
+```bash
+kill -TERM <server-pid>
+python3 -m unittest discover -s tests -v
+```
+- SIGTERM starts graceful draining so active requests can finish.
+- The suite runs 12 tests and prints `OK`.
+- **Why it matters:** The tests cover probes, draining, concurrent writes, secret-file loading, and the advisory lock.
