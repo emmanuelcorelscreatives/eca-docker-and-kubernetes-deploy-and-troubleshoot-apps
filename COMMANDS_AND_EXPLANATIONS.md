@@ -438,3 +438,41 @@ sudo docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsa
 sudo docker rm -f api-demo oom-demo worker-policy
 ```
 - **Stage 2 Finale Mini-Challenge:** Create an env file with `ENV_NAME=lab`, run `nginx:alpine` named `stage2-lab` bound to `127.0.0.1:18090:80` with `--env-file`, `--memory 64m`, `--cpus 0.5`, and `--restart unless-stopped`, confirm HTTP 200 via `curl`, verify the `64MiB` limit in `docker stats --no-stream` and `HostConfig.Memory` via `docker inspect`, then remove it cleanly.
+
+---
+
+## Lesson 8: Write Your First Dockerfile Line by Line: FROM, WORKDIR, COPY, RUN and CMD (Stage 3 Opener)
+
+### 1. Inspect the Catalog App Dockerfile and Build with BuildKit
+```bash
+nl -ba Dockerfile | sed -n '1,12p'
+nl -ba requirements.txt | sed -n '1,10p'
+sudo docker build -t catalog-app:v1 .
+sudo docker images catalog-app --format 'table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}'
+```
+- `FROM python:3.13-slim-bookworm` pins a compact base runtime; `ENV` disables `.pyc` files and enables unbuffered logs.
+- `WORKDIR /app` creates and enters `/app`; `COPY requirements.txt ./` + `RUN pip install --no-cache-dir -r requirements.txt` bakes dependencies before copying fast-changing source code so BuildKit reuses the cached dependency layer.
+- `USER 10001:10001` drops root privileges, `EXPOSE 8080` documents the listening port, and `CMD ["python", "-m", "app.server"]` launches Python directly as PID 1 in JSON exec form.
+
+### 2. Troubleshoot COPY Build-Context Errors & Missing WORKDIR
+```bash
+sudo docker build -f /tmp/Dockerfile.badcopy -t catalog-badcopy:v1 .
+sudo docker build -f /tmp/Dockerfile.noworkdir -t catalog-broken:v1 .
+sudo docker run --rm catalog-broken:v1
+sudo docker run --rm -w /srv/catalog catalog-broken:v1 python -c "import app.server; print('WORKDIR fixed: module loaded!')"
+```
+- `COPY` always reads from the local build context (`.`); a missing file fails immediately with `not found`.
+- Omitting `WORKDIR` starts `CMD` in `/`, causing `ModuleNotFoundError: No module named 'app'` even when files exist inside `/srv/catalog/app`.
+
+### 3. Run, Verify and Trace Layers in `docker image history`
+```bash
+sudo docker run -d --name catalog-v1 -p 127.0.0.1:18088:8080 catalog-app:v1
+sudo docker ps --filter name=catalog-v1 --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+curl -sS http://127.0.0.1:18088/healthz
+sudo docker logs --tail 8 catalog-v1
+sudo docker exec catalog-v1 sh -c 'pwd && id && ls -la /app'
+sudo docker image history catalog-app:v1 --format 'table {{.ID}}\t{{.Size}}\t{{.CreatedBy}}' | head -n 11
+sudo docker rm -f catalog-v1 && sudo docker rmi catalog-broken:v1
+```
+- `docker exec` confirms `pwd` is `/app` and `id` is `uid=10001 gid=10001`.
+- `docker image history` maps every Dockerfile instruction 1-to-1 to its exact filesystem or metadata layer.
