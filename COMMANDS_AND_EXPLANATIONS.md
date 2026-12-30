@@ -393,3 +393,48 @@ sudo docker system df
 - `docker system df` reports `TOTAL`, `ACTIVE`, `SIZE`, and `RECLAIMABLE` space across Images, Containers, Local Volumes, and Build Cache.
 - Removing an alias (`catalog-base:v1`) prints `Untagged` only while another tag (`alpine:3.21`) still references the same Image ID.
 - `docker image prune -f` sweeps dangling untagged layers left behind by rebuilds.
+
+---
+
+## Lesson 7: Container Lifecycle, Ports, Environment Variables and Resource Limits (Stage 2 Finale)
+
+### 1. Container Lifecycle & Safe Port Publishing
+```bash
+sudo docker run -d --name api-demo -p 127.0.0.1:18086:80 nginx:alpine
+sudo docker port api-demo
+curl -sI http://127.0.0.1:18086 | head -n 5
+sudo docker pause api-demo
+sudo docker ps --filter name=api-demo --format 'table {{.Names}}\t{{.Status}}'
+sudo docker unpause api-demo
+sudo docker stop -t 2 api-demo
+sudo docker start api-demo
+```
+- Prefixing `127.0.0.1:` binds the published host port strictly to the local loopback interface instead of all network interfaces.
+- `docker pause` freezes processes in memory (`Up ... (Paused)`), while `docker stop -t 2` sends `SIGTERM` and waits 2 seconds before `SIGKILL`.
+
+### 2. Troubleshoot Port Conflicts & Kernel OOMKilled (Exit Code 137)
+```bash
+sudo docker run -d --name api-clash -p 127.0.0.1:18086:80 nginx:alpine
+sudo docker run --name oom-demo --memory 32m --memory-swap 32m alpine:3.21 sh -c 'head -c 60m /dev/zero | tail'
+sudo docker inspect oom-demo --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}'
+```
+- Binding a second container to an already-used host IP/port fails immediately with `port is already allocated`.
+- `ExitCode=137` (`128 + 9`) with `OOMKilled=true` proves the Linux kernel out-of-memory killer terminated the container for exceeding its cgroup memory cap.
+
+### 3. Env Files, Inline Overrides, Restart Policies & Cgroup Limits
+```bash
+printf 'APP_ENV=staging\nLOG_LEVEL=info\nCATALOG_PORT=8080\n' > /tmp/catalog.env
+nl -ba /tmp/catalog.env | sed -n '1,10p'
+sudo docker run --rm --env-file /tmp/catalog.env -e APP_ENV=production alpine:3.21 sh -c 'env | grep -E "^(APP_ENV|LOG_LEVEL|CATALOG_PORT)=" | sort'
+sudo docker run -d --name worker-policy --restart unless-stopped --cpus 0.5 --memory 128m nginx:alpine
+sudo docker inspect worker-policy --format 'Restart={{.HostConfig.RestartPolicy.Name}} Memory={{.HostConfig.Memory}} NanoCpus={{.HostConfig.NanoCpus}}'
+```
+- Inline `-e` flags always override matching keys loaded from `--env-file`.
+- `--memory 128m` sets `HostConfig.Memory=134217728` bytes and `--cpus 0.5` sets `HostConfig.NanoCpus=500000000`.
+
+### 4. Live Monitoring with `docker stats` & Stage 2 Finale Mini-Challenge
+```bash
+sudo docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
+sudo docker rm -f api-demo oom-demo worker-policy
+```
+- **Stage 2 Finale Mini-Challenge:** Create an env file with `ENV_NAME=lab`, run `nginx:alpine` named `stage2-lab` bound to `127.0.0.1:18090:80` with `--env-file`, `--memory 64m`, `--cpus 0.5`, and `--restart unless-stopped`, confirm HTTP 200 via `curl`, verify the `64MiB` limit in `docker stats --no-stream` and `HostConfig.Memory` via `docker inspect`, then remove it cleanly.
