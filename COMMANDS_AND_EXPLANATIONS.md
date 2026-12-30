@@ -144,3 +144,92 @@ python3 -m unittest discover -s tests -v
 - SIGTERM starts graceful draining so active requests can finish.
 - The suite runs 12 tests and prints `OK`.
 - **Why it matters:** The tests cover probes, draining, concurrent writes, secret-file loading, and the advisory lock.
+
+
+### Lesson 3: Install Docker Engine on Linux from Scratch and Check the containerd Image Store
+
+Lesson 3 starts on a Debian 13 machine with no Docker installed. It adds Docker's official apt repository, installs Docker Engine 29.10.2, starts the daemon, proves the engine with hello-world, and checks that the containerd image store is active. Download the course repository from the Udemy resources and work from the repository root.
+
+#### 1. Failure first: docker is not installed
+```bash
+command -v docker
+docker version
+cat /etc/os-release
+apt-cache policy docker.io
+```
+- `command -v docker` prints nothing, and `docker version` prints `docker: command not found`.
+- This lab is Debian GNU/Linux 13 (trixie). Debian's own `docker.io` candidate is 26.1.5, not the Docker Engine 29 line used in this course.
+- **Why it matters:** Installing the distribution package by habit can land on an older engine whose builds, plugins, and image layout do not match the rest of the course.
+
+#### 2. Add Docker's signing key and apt repository
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+gpg --show-keys --with-fingerprint /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<'EOF'
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: trixie
+Components: stable
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+cat /etc/apt/sources.list.d/docker.sources
+sudo apt update
+apt-cache policy docker-ce
+```
+- The key identity is Docker Release (CE deb), and the fingerprint ends in `0EBF CD88`.
+- `docker.sources` uses the deb822 fields Types, URIs, Suites, Components, Architectures, and Signed-By.
+- After the repository update, `apt-cache policy docker-ce` shows candidate `5:29.10.2-1~debian.13~trixie` from `https://download.docker.com/linux/debian`.
+- **Why it matters:** The fingerprint tells you the signing key belongs to Docker, and the candidate line tells you apt will install Docker Engine from Docker's repository rather than Debian's `docker.io` package.
+
+#### 3. Install Docker Engine 29.10.2 and the companion packages
+```bash
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+dpkg -l docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+docker --version
+```
+- `docker-ce` is the daemon, `docker-ce-cli` is the docker command, and `containerd.io` is the runtime Docker talks to.
+- `docker-buildx-plugin` adds BuildKit builds, and `docker-compose-plugin` adds `docker compose`.
+- `dpkg -l` lists docker-ce and docker-ce-cli at 29.10.2, and containerd.io at 2.4.3. `docker --version` prints `Docker version 29.10.2`.
+- This lab has no running systemd, so the package cannot start the service. That is expected here.
+- **Why it matters:** The engine, the client, the runtime, and the plugins are separate packages, and you should confirm the versions you actually installed.
+
+#### 4. Start the daemon and read docker version
+```bash
+systemctl is-system-running
+sudo dockerd > /tmp/dockerd-l3.log 2>&1 &
+sleep 3
+sudo docker version
+```
+- `systemctl is-system-running` prints `offline` because this lab does not run systemd as process one.
+- On a normal Debian virtual machine, start and enable the service with `sudo systemctl enable --now docker`.
+- `sudo docker version` shows client and server Docker Engine Community 29.10.2, with containerd 2.4.3 and runc 1.5.3 under the server section.
+- **Why it matters:** A client section without a server section means the docker command did not reach a running daemon.
+
+#### 5. Permission denied, then hello-world
+```bash
+docker ps
+sudo docker ps
+sudo docker run --rm hello-world
+```
+- Without sudo, `docker ps` fails with `permission denied while trying to connect to the Docker API at unix:///var/run/docker.sock`.
+- `sudo docker ps` succeeds and shows an empty container list.
+- `sudo docker run --rm hello-world` reports that the image is not present locally, pulls `hello-world`, and prints `Hello from Docker!`.
+- **Why it matters:** Permission denied on the socket is a permission problem, not a broken install. hello-world proves the client, daemon, pull, and container output path.
+
+#### 6. Reveal the containerd image store
+```bash
+sudo docker info -f '{{ .Driver }}'
+sudo docker info -f '{{ .DriverStatus }}'
+sudo docker images
+sudo ctr -a /var/run/docker/containerd/containerd.sock -n moby images ls
+```
+- `Driver` prints `overlayfs`. That name alone is not the whole story.
+- `DriverStatus` prints `driver-type io.containerd.snapshotter.v1`, which is the proof that this fresh install uses the containerd image store.
+- `docker images` lists `hello-world:latest` with disk usage and content size columns.
+- `ctr` against Docker's containerd socket, in the `moby` namespace, lists `docker.io/library/hello-world:latest` as an OCI image index.
+- **Why it matters:** Fresh Docker Engine 29 installs default to the containerd image store, and DriverStatus is the documented check.
