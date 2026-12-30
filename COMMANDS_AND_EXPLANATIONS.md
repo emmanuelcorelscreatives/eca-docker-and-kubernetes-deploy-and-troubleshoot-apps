@@ -345,3 +345,51 @@ sudo docker ps -a --filter name=web- --format 'table {{.Names}}\t{{.Status}}'
 ```
 - `--rm` automatically removes a one-off container the moment it exits.
 - `docker stop` sends `SIGTERM` for a graceful `Exited (0)` shutdown, and `docker rm` removes the stopped container's writable layer.
+
+---
+
+## Lesson 6: Images, Tags, Digests and the Local Image Store — Pulling from Docker Hub
+
+### 1. Pull Official Images and Read Digests
+```bash
+sudo docker pull alpine:3.20
+sudo docker pull alpine:3.21
+sudo docker images --digests --format 'table {{.Repository}}\t{{.Tag}}\t{{.Digest}}\t{{.ID}}\t{{.Size}}'
+```
+- `docker pull alpine:3.20` expands `alpine` to `docker.io/library/alpine:3.20`, downloads compressed read-only layers, and prints the manifest `SHA-256` digest.
+- `docker images --digests` displays `REPOSITORY`, `TAG`, `DIGEST`, `IMAGE ID`, and `SIZE`. The 12-character Image ID matches the opening hex characters of the digest.
+
+### 2. Troubleshoot Missing Tags and Image-in-Use Conflicts
+```bash
+sudo docker pull nginx:9.99-missing
+sudo docker run --name img-lock-demo alpine:3.20 echo 'done'
+sudo docker rmi alpine:3.20
+sudo docker ps -a --filter ancestor=alpine:3.20 --format 'table {{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}'
+sudo docker rm img-lock-demo
+sudo docker rmi alpine:3.20
+```
+- A nonexistent tag fails immediately with `not found` because tags are exact lookup keys in the registry.
+- Even an exited container still locks its referenced read-only image layers. Always locate stopped containers with `docker ps -a --filter ancestor=<image>`, remove them with `docker rm`, and then run `docker rmi` cleanly rather than forcing blindly.
+
+### 3. Inspect Multi-Layer History, Raw Metadata, Digest Pinning & Tag Aliases
+```bash
+sudo docker image history nginx:alpine --format 'table {{.ID}}\t{{.Size}}\t{{.CreatedBy}}'
+sudo docker image inspect alpine:3.21 --format 'Arch={{.Architecture}} OS={{.Os}} Layers={{len .RootFS.Layers}}'
+sudo docker image inspect alpine:3.21 > /tmp/alpine_inspect.json && nl -ba /tmp/alpine_inspect.json | sed -n '1,18p'
+sudo docker pull alpine@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+sudo docker tag alpine:3.21 catalog-base:v1
+```
+- `docker image history` separates `0B` metadata instructions (`ENV`, `CMD`) from actual filesystem layers.
+- Pulling by `repository@sha256:...` pins deployments to exact cryptographic bytes across dev, CI, and production.
+- `docker tag` creates a zero-byte alias pointing to the exact same content-addressed Image ID.
+
+### 4. Audit Disk Usage and Prune Orphaned Layers
+```bash
+sudo docker system df
+sudo docker rmi catalog-base:v1
+sudo docker image prune -f
+sudo docker system df
+```
+- `docker system df` reports `TOTAL`, `ACTIVE`, `SIZE`, and `RECLAIMABLE` space across Images, Containers, Local Volumes, and Build Cache.
+- Removing an alias (`catalog-base:v1`) prints `Untagged` only while another tag (`alpine:3.21`) still references the same Image ID.
+- `docker image prune -f` sweeps dangling untagged layers left behind by rebuilds.
