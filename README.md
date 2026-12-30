@@ -62,3 +62,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 3, Lesson 12:** [BuildKit and Buildx — Build Secrets, Cache Mounts and Multi-Platform Images (2027)](stages/stage-03/lesson-12-buildkit-buildx/README.md)
 - **Stage 4, Lesson 13:** [Docker Networks and Container DNS: Bridge, Host, None and User-Defined Networks (2027)](stages/stage-04/lesson-13-docker-networks-dns/README.md)
 - **Stage 4, Lesson 14:** [Bind Mounts, Named Volumes and tmpfs: Where Container Data Really Lives (2027)](stages/stage-04/lesson-14-bind-mounts-volumes-tmpfs/README.md)
+- **Stage 4, Lesson 15:** [Volumes in Practice: Permissions, Backups, Restore and docker volume Commands (2027)](stages/stage-04/lesson-15-volumes-permissions-backups-restore/README.md)

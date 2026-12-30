@@ -1003,3 +1003,61 @@ docker volume ls
 ```
 
 - Unlike `-v`, `--mount type=bind` fails loudly if the host source path does not exist, catching path typos before they silently create empty directories.
+
+---
+
+## Lesson 15: Volumes in Practice: Permissions, Backups, Restore and docker volume Commands
+
+**Stage 4 — Verified on Docker Engine 29.10.2**  
+Lab files: [`stages/stage-04/lesson-15-volumes-permissions-backups-restore/`](stages/stage-04/lesson-15-volumes-permissions-backups-restore/)
+
+### 1. Fixing Non-Root Container Volume Permissions (`UID 1000:1000`)
+
+```bash
+docker volume create catalog-db-vol
+docker run --rm --user 1000:1000 --mount type=volume,source=catalog-db-vol,target=/var/lib/catalog alpine:3.21 sh -c 'echo "schema-v1" > /var/lib/catalog/seed.txt'
+docker run --rm --mount type=volume,source=catalog-db-vol,target=/var/lib/catalog alpine:3.21 ls -ld /var/lib/catalog
+docker run --rm --mount type=volume,source=catalog-db-vol,target=/var/lib/catalog alpine:3.21 chown -R 1000:1000 /var/lib/catalog
+docker run --rm --user 1000:1000 --mount type=volume,source=catalog-db-vol,target=/var/lib/catalog alpine:3.21 sh -c 'echo "schema-v1,products=42" > /var/lib/catalog/seed.txt && id && cat /var/lib/catalog/seed.txt'
+```
+
+- Empty named volumes default to `root:root` (`0755`), so non-root containers fail with `Permission denied` until ownership matches their numeric UID:GID.
+
+### 2. Backing Up a Named Volume via Ephemeral Read-Only Helper
+
+```bash
+docker run --rm --user 1000:1000 --mount type=volume,source=catalog-db-vol,target=/var/lib/catalog alpine:3.21 sh -c 'printf "id,item,qty\n1,keyboard,12\n2,monitor,5\n" > /var/lib/catalog/orders.csv && ls -la /var/lib/catalog'
+docker run --rm --mount type=volume,source=catalog-db-vol,target=/source,readonly --mount type=bind,source="$PWD/backups",target=/backup alpine:3.21 tar -czf /backup/catalog-db-backup.tar.gz -C /source .
+ls -lh backups/catalog-db-backup.tar.gz
+tar -tzvf backups/catalog-db-backup.tar.gz
+```
+
+- Mounting `catalog-db-vol` with `readonly` guarantees the backup container cannot mutate live volume data, while `tar` preserves numeric `1000:1000` ownership.
+
+### 3. Restoring a Backup Into a Fresh Named Volume
+
+```bash
+docker volume create catalog-db-restored
+docker run --rm --mount type=volume,source=catalog-db-restored,target=/target --mount type=bind,source="$PWD/backups",target=/backup,readonly alpine:3.21 tar -xzf /backup/catalog-db-backup.tar.gz -C /target
+docker run --rm --user 1000:1000 --mount type=volume,source=catalog-db-restored,target=/var/lib/catalog alpine:3.21 sh -c 'ls -la /var/lib/catalog && cat /var/lib/catalog/seed.txt && cat /var/lib/catalog/orders.csv'
+```
+
+### 4. Labeling, Filtering, Disk Auditing & Safe Filtered Pruning
+
+```bash
+docker volume create --label env=prod --label keep=true catalog-prod-vol
+docker volume create scratch-temp-vol
+docker volume ls
+docker volume ls --filter label=env=prod
+docker system df -v | sed -n '/Local Volumes space usage:/,$p'
+docker create --name hold-ref --mount type=volume,source=catalog-db-restored,target=/data alpine:3.21 true
+docker volume rm catalog-db-restored
+docker rm hold-ref
+docker volume prune -a -f --filter label!=keep=true
+docker volume ls
+docker volume rm catalog-prod-vol
+docker volume ls
+```
+
+- `docker volume rm` refuses to remove any volume referenced by a running or stopped container.
+- `docker volume prune -a -f --filter label!=keep=true` reclaims unused volumes while preserving labeled production volumes.
