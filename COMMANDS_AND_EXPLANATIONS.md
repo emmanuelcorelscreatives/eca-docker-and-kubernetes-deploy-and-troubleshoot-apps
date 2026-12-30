@@ -233,3 +233,61 @@ sudo ctr -a /var/run/docker/containerd/containerd.sock -n moby images ls
 - `docker images` lists `hello-world:latest` with disk usage and content size columns.
 - `ctr` against Docker's containerd socket, in the `moby` namespace, lists `docker.io/library/hello-world:latest` as an OCI image index.
 - **Why it matters:** Fresh Docker Engine 29 installs default to the containerd image store, and DriverStatus is the documented check.
+
+
+### Lesson 4: Docker Desktop, VS Code Docker Extension and the CLI: One Workflow, Three Views
+
+Lesson 4 shows that Docker Desktop, the Visual Studio Code Container Tools extension, and the Docker CLI are three clients of one Docker Engine. The active Docker Context decides which engine endpoint every client talks to. Work from the course repository root.
+
+#### 1. Failure first: a broken Docker Context
+```bash
+sudo docker context ls
+sudo docker context inspect default --format '{{.Name}} -> {{.Endpoints.docker.Host}}'
+ls -la /var/run/docker.sock
+sudo docker context create broken-demo --docker "host=unix:///tmp/missing-docker.sock"
+sudo docker context ls
+sudo docker --context broken-demo ps
+sudo docker context rm broken-demo
+```
+- `docker context ls` shows `default *` pointing at `unix:///var/run/docker.sock`.
+- `docker context inspect default` prints `default -> unix:///var/run/docker.sock`.
+- The socket is `srw-rw----` and owned by `root` and the `docker` group.
+- `sudo docker --context broken-demo ps` fails with `failed to connect to the docker API at unix:///tmp/missing-docker.sock` and `no such file or directory`.
+- **Why it matters:** The engine can be healthy while a client is pointed at the wrong context. Check `docker context ls` before assuming a container disappeared.
+
+#### 2. Read the files the editor extension uses
+```bash
+nl -ba Dockerfile | sed -n '1,10p'
+nl -ba compose.yaml | sed -n '1,28p'
+```
+- The Dockerfile starts from `python:3.13-slim-bookworm`, sets `WORKDIR /app`, installs requirements, copies the app as user `10001`, exposes `8080`, and starts `python -m app.server`.
+- `compose.yaml` names the project, builds the app service, publishes port 8080 on localhost, mounts a secret file, defines a healthcheck, and waits for postgres to be healthy.
+- **Why it matters:** Visual Studio Code Container Tools reads these files for highlighting, hover help, and build or compose actions. It does not replace them.
+
+#### 3. Map the GUI panels to CLI commands
+```bash
+sudo docker run -d --name catalog-preview -p 18080:80 nginx:alpine
+curl -sI http://127.0.0.1:18080 | head -n 5
+sudo docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+sudo docker images --format 'table {{.Repository}}\t{{.Tag}}\t{{.ID}}\t{{.Size}}'
+sudo docker inspect --format 'Status={{.State.Status}} PID={{.State.Pid}} IP={{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' catalog-preview
+sudo docker logs --tail 5 catalog-preview
+sudo docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' catalog-preview
+sudo docker rm -f catalog-preview
+```
+- `curl -sI` returns `HTTP/1.1 200 OK` from nginx.
+- `docker ps` is the Containers view, `docker images` is the Images view, `docker inspect` is the Inspect panel, `docker logs` is the Logs view, and `docker stats --no-stream` is the Stats chart.
+- **Why it matters:** Every column in Docker Desktop and every node in the VS Code sidebar comes from the same engine API the CLI calls.
+
+#### 4. Prove one shared lifecycle
+```bash
+sudo docker run -d --name catalog-lifecycle -p 18081:80 nginx:alpine
+sudo docker ps --filter name=catalog-lifecycle --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+sudo docker stop catalog-lifecycle
+sudo docker ps -a --filter name=catalog-lifecycle --format 'table {{.Names}}\t{{.Status}}'
+sudo docker rm catalog-lifecycle
+sudo docker ps -a --filter name=catalog-lifecycle
+```
+- After `docker stop`, `docker ps -a` reports `Exited (0)`. The stopped container remains until it is removed.
+- After `docker rm`, the same filter returns an empty table.
+- **Why it matters:** Starting a container in the CLI and stopping it from Docker Desktop or VS Code changes one shared engine state. The tools do not keep separate container lists.
