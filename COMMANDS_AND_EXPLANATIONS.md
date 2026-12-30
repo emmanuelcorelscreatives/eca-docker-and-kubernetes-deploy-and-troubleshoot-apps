@@ -291,3 +291,57 @@ sudo docker ps -a --filter name=catalog-lifecycle
 - After `docker stop`, `docker ps -a` reports `Exited (0)`. The stopped container remains until it is removed.
 - After `docker rm`, the same filter returns an empty table.
 - **Why it matters:** Starting a container in the CLI and stopping it from Docker Desktop or VS Code changes one shared engine state. The tools do not keep separate container lists.
+
+---
+
+### Lesson 5 — Run, Inspect and Read Logs from Your First Containers: `run`, `ps`, `logs` and `exec`
+
+Stage 2 opens with the four daily Docker CLI commands (`run`, `ps`, `logs`, `exec`) plus formatted `docker inspect`, verified on Docker Engine 29.10.2.
+
+#### 1. Start a detached container, publish a port, and verify host processes
+```bash
+sudo docker run -d --name web-live -p 18081:80 nginx:alpine
+sudo docker ps --filter name=web-live --format 'table {{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+curl -sI http://127.0.0.1:18081 | head -n 5
+sudo docker top web-live
+```
+- `-d` runs detached in the background, `--name` assigns a readable name, and `-p 18081:80` maps host port `18081` to container port `80`.
+- `curl -sI` returns `HTTP/1.1 200 OK` from `nginx/1.31.11`.
+- `docker top web-live` shows the nginx master and worker processes running directly on the host Linux kernel inside container namespaces.
+
+#### 2. The vanishing container triage loop (`ps -a`, `logs`, `inspect`)
+```bash
+sudo docker run -d --name catalog-broken nginx:alpine sh -c "echo 'FATAL: DATABASE_URL is not set' >&2; exit 1"
+sudo docker ps --filter name=catalog-broken --format 'table {{.Names}}\t{{.Status}}'
+sudo docker ps -a --filter name=catalog-broken --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
+sudo docker logs --timestamps catalog-broken
+sudo docker inspect catalog-broken --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} Started={{.State.StartedAt}}'
+sudo docker rm catalog-broken
+```
+- Plain `docker ps` only lists running containers, so an immediately exited container disappears from the default list.
+- `docker ps -a` reveals `Exited (1)`, `docker logs --timestamps` prints `FATAL: DATABASE_URL is not set` from `stderr`, and `docker inspect --format` extracts structured state in one line.
+
+#### 3. Read live logs, inspect metadata, and step inside with `docker exec`
+```bash
+sudo docker run -d --name web-inspect -p 18082:80 nginx:alpine
+curl -s http://127.0.0.1:18082/healthz -o /dev/null -w "HTTP %{http_code}\n"
+curl -s http://127.0.0.1:18082/ -o /dev/null -w "HTTP %{http_code}\n"
+sudo docker logs --tail 8 --timestamps web-inspect
+sudo docker inspect web-inspect --format 'IP={{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}} RestartPolicy={{.HostConfig.RestartPolicy.Name}} Pid={{.State.Pid}}'
+sudo docker exec web-inspect nginx -v
+sudo docker exec web-inspect sh -c "hostname && id && ls -la /usr/share/nginx/html"
+sudo docker exec web-inspect sh -c "nl -ba /etc/nginx/conf.d/default.conf | sed -n '1,14p'"
+```
+- `docker logs --tail 8 --timestamps` shows both the `404` error from `stderr` and the `200` access line from `stdout` in chronological order.
+- `docker exec` runs diagnostic commands inside an already running container without restarting it. Keep `exec` read-only in production.
+
+#### 4. One-off `--rm` checks, graceful `stop`, and clean `rm`
+```bash
+sudo docker run --rm nginx:alpine nginx -t
+sudo docker stop web-live web-inspect
+sudo docker ps -a --filter name=web- --format 'table {{.Names}}\t{{.Status}}'
+sudo docker rm web-live web-inspect
+sudo docker ps -a --filter name=web- --format 'table {{.Names}}\t{{.Status}}'
+```
+- `--rm` automatically removes a one-off container the moment it exits.
+- `docker stop` sends `SIGTERM` for a graceful `Exited (0)` shutdown, and `docker rm` removes the stopped container's writable layer.
