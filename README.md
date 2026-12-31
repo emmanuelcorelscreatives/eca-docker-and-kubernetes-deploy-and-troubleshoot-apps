@@ -65,3 +65,7 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 4, Lesson 15:** [Volumes in Practice: Permissions, Backups, Restore and docker volume Commands (2027)](stages/stage-04/lesson-15-volumes-permissions-backups-restore/README.md)
 - **Stage 4, Lesson 16 (Milestone 1):** [Containerize the Catalog App with a DB Volume and Private Network (2027)](stages/stage-04/lesson-16-milestone-1-catalog-app-db-network/README.md)
 - **Stage 5, Lesson 17:** [Docker Compose from Scratch: Services, Networks and Volumes in compose.yaml (2027)](stages/stage-05/lesson-17-docker-compose-from-scratch/README.md)
+- **Stage 5, Lesson 18:** [Compose Healthchecks, Dependencies, .env Files, Profiles and Overrides](stages/stage-05/lesson-18-compose-healthchecks-env-profiles-overrides/README.md)
+- **Stage 5, Lesson 19:** [Compose for Development: Watch Mode, Bind-Mounted Code and Compose Secrets](stages/stage-05/lesson-19-compose-dev-watch-secrets/README.md)
+- **Stage 5, Lesson 20:** [Milestone 2 — Run the Catalog + PostgreSQL Stack with Secrets and Healthchecks](stages/stage-05/lesson-20-milestone-2-catalog-secrets-healthchecks/README.md)
+- **Stage 6, Lesson 21:** [Container Security: Non-Root Users, Capabilities, Read-Only Root and Isolation](stages/stage-06/lesson-21-container-security-runtime-hardening/README.md)

@@ -1233,3 +1233,31 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `docker compose -f compose.yaml -f compose.prod.yaml restart api` | Reloads the restored `/run/secrets/db_password` file and returns `api` to `healthy` |
 | `docker compose -f compose.yaml -f compose.prod.yaml --profile ops up -d` | Launches the profiled `db-client` container for private SQL verification over `db-net` |
 | `docker compose -f compose.yaml -f compose.prod.yaml --profile ops down` | Tears down containers and networks while preserving `catalog-stack_pg-data` |
+
+---
+
+## Lesson 21: Container Security — Non-Root Users, Capabilities, Read-Only Root and Isolation
+
+| Command | What It Does |
+|---|---|
+| `docker build --progress=quiet -t catalog-api:root -f Dockerfile.insecure . && docker run --rm catalog-api:root id` | Builds the original image from Dockerfile.insecure and overrides its command with id, showing that the default process is root (UID 0). |
+| `cat Dockerfile.insecure Dockerfile` | Displays both Dockerfiles. The hardened Dockerfile installs dependencies as root, creates appgroup and appuser with ID 10001, copies app.py with matching ownership, and switches to USER 10001:10001. |
+| `docker build --progress=quiet -t catalog-api:hardened -f Dockerfile . && docker run --rm catalog-api:hardened id` | Builds the hardened image and shows that its default process runs as the non-root application user. |
+| `docker run --rm --user 10001:10001 catalog-api:root id` | Overrides the original image's user for a single container without rebuilding the image. |
+| `docker run --rm alpine:3.21 grep -E '^(Uid\|NoNewPrivs\|CapEff):' /proc/1/status` | Reads the main process identity, privilege restriction, and effective capability bitmask from the kernel. |
+| `docker run --rm --user 10001:10001 --cap-drop=ALL --security-opt=no-new-privileges:true alpine:3.21 grep -E '^(Uid\|NoNewPrivs\|CapEff):' /proc/1/status` | Runs as a non-root user, removes every capability, and prevents the process and its children from gaining privileges through setuid programs or file capabilities. |
+| `docker run --rm --cap-drop=ALL --cap-add=NET_BIND_SERVICE --security-opt=no-new-privileges:true alpine:3.21 grep -E '^(NoNewPrivs\|CapEff):' /proc/1/status` | Removes all capabilities and restores only NET_BIND_SERVICE, represented by bit 10 of the effective capability mask. |
+| `docker run -d --name ro-broken --read-only --user 10001:10001 --cap-drop=ALL --security-opt=no-new-privileges:true catalog-api:hardened && sleep 1` | Starts a detached read-only container without a writable temporary mount. |
+| `docker exec ro-broken wget -S -O - http://127.0.0.1:8080/cache-test 2>&1 \| grep -E 'HTTP/\|Read-only file system'` | Requests the cache endpoint and captures the HTTP 500 response caused by the blocked write. |
+| `docker logs --tail 3 ro-broken` | Shows Errno 30 and the exact path that the application could not write. |
+| `docker rm -f ro-broken && docker run -d --name ro-fixed --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m --user 10001:10001 --cap-drop=ALL --security-opt=no-new-privileges:true catalog-api:hardened && sleep 1` | Removes the failed container and recreates it with a 32 MB tmpfs at /tmp. The mount is writable, disallows direct execution, and ignores setuid and setgid bits. |
+| `docker exec ro-fixed wget -qO- http://127.0.0.1:8080/cache-test` | Confirms that temporary cache writes now succeed as UID 10001. |
+| `docker exec ro-fixed sh -c 'touch /app/evil.sh; echo "touch exit code: $?"' && docker rm -f ro-fixed` | Confirms that writing to /app still fails, prints the nonzero exit code, and removes the test container. |
+| `docker run --rm --pids-limit 100 --memory 256m alpine:3.21 sh -c 'echo pids.max=$(cat /sys/fs/cgroup/pids.max); echo memory.max=$(cat /sys/fs/cgroup/memory.max)'` | Applies process and memory limits directly with docker run and reads the resulting Linux cgroup v2 values. |
+| `docker compose config --quiet && sed -n '/^  api:/,/^    environment:/p' compose.yaml` | Validates the Compose configuration quietly and displays the API service's security settings. |
+| `docker compose up -d --build --wait 2>&1` | Builds and starts the hardened stack in the background, waiting for both healthchecks. |
+| `docker compose ps --format 'table {{.Name}}\t{{.Status}}\t{{.Service}}'` | Lists the service containers and confirms that the database and API are healthy. |
+| `docker inspect --format 'User={{.Config.User}} ReadonlyRootfs={{.HostConfig.ReadonlyRootfs}} CapDrop={{.HostConfig.CapDrop}} SecurityOpt={{.HostConfig.SecurityOpt}} PidsLimit={{.HostConfig.PidsLimit}} Memory={{.HostConfig.Memory}}' catalog-stack-api-1` | Extracts the user and runtime security and resource settings stored by the Docker daemon. |
+| `docker compose exec -T api sh -c 'id && grep -E "^(NoNewPrivs\|CapEff):" /proc/1/status'` | Runs a noninteractive command inside the API service to verify its user, capabilities, and privilege restriction. |
+| `docker run --rm --network catalog-stack_edge-net alpine:3.21 sh -c 'for p in health cache-test items; do wget -qO- http://api:8080/$p; done'` | Uses a temporary container on edge-net to verify health, temporary writes, and a query against PostgreSQL. |
+| `docker compose down -v && docker compose ps -a` | Removes the lab containers, networks, and named volume, then lists all remaining Compose containers. Omit -v to preserve database data. |
