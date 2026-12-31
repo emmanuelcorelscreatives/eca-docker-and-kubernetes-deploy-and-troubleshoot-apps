@@ -7,7 +7,7 @@ In this lesson we install pinned, SHA-256 verified **minikube v1.39.0** and **k3
 | Distribution | Version & Runtime | Startup (Warm) | RAM (`docker stats`) | CPU / PIDs | Built-in Extras |
 |---|---|---|---|---|---|
 | **kind** (v0.33.0) | K8s `v1.37.0` · `containerd://2.3.4` | 38 s (Ready 17 s) | 599.2 MiB (1 node) | 7.19% / 281 | Minimal upstream CNI + local-path |
-| **minikube** (v1.39.0) | K8s `v1.37.0` · `containerd://2.3.4` | 22 s (cold 41 s) | 706 MiB (1 node) | 9.62% / 257 | Addons: `dashboard`, `metrics-server`, `ingress`, `storage-provisioner` |
+| **minikube** (v1.39.0) | K8s `v1.37.0` · `containerd://2.3.4` | 22–25 s cached; 41 s first start | 706 MiB (1 node) | 9.62% / 257 | Addons: `dashboard`, `metrics-server`, `ingress`, `storage-provisioner` |
 | **k3d / k3s** (v5.9.0) | `v1.35.5+k3s1` · `containerd://2.2.3-k3s1` | 24 s (2 nodes + LB) | 505.9 MiB total | 7.63% / 131 | Built-in **Traefik** ingress, **local-path** SC, nginx `serverlb` |
 | **Docker Desktop K8s** | Official Docs (macOS/Win/Linux Desktop) | GUI toggle (`kind` faster) | Shared Desktop VM | Managed | Settings -> Kubernetes -> Enable Kubernetes (`kubeadm` vs `kind`) |
 
