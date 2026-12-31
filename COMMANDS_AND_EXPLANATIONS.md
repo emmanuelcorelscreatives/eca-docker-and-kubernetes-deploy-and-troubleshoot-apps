@@ -1207,3 +1207,16 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `docker compose config` | Automatically merges `compose.yaml` + `compose.override.yaml` for local dev |
 | `docker compose -f compose.yaml -f compose.prod.yaml up -d --wait` | Bypasses `compose.override.yaml` and applies explicit production overrides |
 | `docker compose -f compose.yaml --profile ops down -v` | Tears down all core and profiled containers, networks, and named volumes |
+
+---
+
+## Lesson 19: Compose for Development: Watch Mode, Bind-Mounted Code and Compose Secrets
+
+| Command | What It Does |
+|---|---|
+| `chmod 600 secrets/db_password.txt` | Locks local secret file permissions before mounting via Compose Secrets |
+| `docker compose up -d --build --wait` | Builds and starts the stack with `/run/secrets/db_password` and waits until healthy |
+| `docker compose exec -T api ls -la /run/secrets/db_password` | Verifies the secret file is mounted inside `api` with zero plaintext env vars |
+| `docker compose -f compose.yaml -f compose.dev.yaml up -d --wait` | Layers read-only bind-mounted `app.py` for local development |
+| `docker compose watch --no-up` | Watches `./app.py` and automatically runs `sync+restart` on save without bind mounts |
+| `docker compose down -v && docker compose ps -a` | Cleanly removes containers, networks, and volumes |

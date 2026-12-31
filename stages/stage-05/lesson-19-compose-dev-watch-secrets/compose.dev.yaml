@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      LOG_LEVEL: debug
+    volumes:
+      - type: bind
+        source: ./app.py
+        target: /app/app.py
+        read_only: true
