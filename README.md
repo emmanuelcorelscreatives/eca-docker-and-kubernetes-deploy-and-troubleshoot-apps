@@ -64,3 +64,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 4, Lesson 14:** [Bind Mounts, Named Volumes and tmpfs: Where Container Data Really Lives (2027)](stages/stage-04/lesson-14-bind-mounts-volumes-tmpfs/README.md)
 - **Stage 4, Lesson 15:** [Volumes in Practice: Permissions, Backups, Restore and docker volume Commands (2027)](stages/stage-04/lesson-15-volumes-permissions-backups-restore/README.md)
 - **Stage 4, Lesson 16 (Milestone 1):** [Containerize the Catalog App with a DB Volume and Private Network (2027)](stages/stage-04/lesson-16-milestone-1-catalog-app-db-network/README.md)
+- **Stage 5, Lesson 17:** [Docker Compose from Scratch: Services, Networks and Volumes in compose.yaml (2027)](stages/stage-05/lesson-17-docker-compose-from-scratch/README.md)

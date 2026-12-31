@@ -1140,3 +1140,57 @@ Put every skill from Stage 4 together without looking at the commands above:
 5. Run `docker volume prune -a -f --filter label!=keep=true` and verify `challenge-pg-data` survives while unlabeled scratch volumes are reclaimed.
 
 **Up Next — Stage 5 (Lesson 17):** Replace all of these manual `docker network`, `docker volume`, and `docker run` commands with one declarative `compose.yaml` file using Docker Compose from scratch.
+
+---
+
+## Lesson 17: Docker Compose from Scratch: Services, Networks and Volumes in compose.yaml
+
+**Stage 5 Opener — Verified on Docker Engine 29.10.2 & Docker Compose v5.8.1**  
+Lab files: [`stages/stage-05/lesson-17-docker-compose-from-scratch/`](stages/stage-05/lesson-17-docker-compose-from-scratch/)
+
+### 1. Check Tooling & Validate `compose.yaml`
+
+```bash
+docker compose version
+docker compose config --services
+docker compose config --networks
+docker compose config --volumes
+```
+
+- Modern Compose files use `compose.yaml` without the obsolete top-level `version:` key.
+
+### 2. Single-Command Stack Launch (`docker compose up -d --build`)
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker network ls --filter label=com.docker.compose.project=catalog-stack
+docker volume ls --filter label=com.docker.compose.project=catalog-stack
+```
+
+- Compose automatically namespaces every created network and volume with the project name (`catalog-stack`).
+
+### 3. Automatic Service DNS, Live API Writes & Service Logs
+
+```bash
+docker compose exec -T api getent hosts db
+docker run --rm --network catalog-stack_edge-net alpine:3.21 wget -qO- http://api:8080/health
+docker run --rm --network catalog-stack_edge-net alpine:3.21 wget -qO- http://api:8080/items
+docker run --rm --network catalog-stack_edge-net alpine:3.21 wget -qO- --post-data='{"name":"Compose Stack 2027","category":"compose"}' --header='Content-Type: application/json' http://api:8080/items
+docker compose logs --tail 6 api
+```
+
+### 4. Lifecycle Safety: `compose down` (Preserves Volumes) vs `compose down -v`
+
+```bash
+docker compose down
+docker volume ls --filter label=com.docker.compose.project=catalog-stack
+docker compose up -d
+docker run --rm --network catalog-stack_edge-net alpine:3.21 wget -qO- http://api:8080/items
+docker compose down -v
+docker compose ps -a
+docker network ls --filter label=com.docker.compose.project=catalog-stack
+docker volume ls --filter label=com.docker.compose.project=catalog-stack
+```
+
+- Plain `docker compose down` removes containers and networks while preserving `catalog-stack_pg-data`. Add `-v` only when you intentionally want to wipe declared named volumes.
