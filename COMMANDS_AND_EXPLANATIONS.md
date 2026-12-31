@@ -1061,3 +1061,82 @@ docker volume ls
 
 - `docker volume rm` refuses to remove any volume referenced by a running or stopped container.
 - `docker volume prune -a -f --filter label!=keep=true` reclaims unused volumes while preserving labeled production volumes.
+
+---
+
+## Lesson 16: Milestone 1 — Containerize the Catalog App with a DB Volume and Private Network
+
+**Stage 4 Finale — Verified on Docker Engine 29.10.2**  
+Lab files: [`stages/stage-04/lesson-16-milestone-1-catalog-app-db-network/`](stages/stage-04/lesson-16-milestone-1-catalog-app-db-network/)
+
+### 1. Build Multi-Stage Non-Root API, Create Internal Network & Labeled Volume
+
+```bash
+docker build -t catalog-api:1.0 .
+docker images catalog-api:1.0 --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}'
+docker network create --subnet 172.30.10.0/24 catalog-edge-net
+docker network create --internal --subnet 172.30.20.0/24 catalog-db-net
+docker volume create --label env=prod --label keep=true catalog-pg-data
+docker network ls --filter name=catalog
+```
+
+### 2. Launch PostgreSQL 16 (Internal Only) & Hardened Catalog API
+
+```bash
+docker run -d --name catalog-db \
+  --network catalog-db-net \
+  -e POSTGRES_DB=catalog \
+  -e POSTGRES_USER=catalog_user \
+  -e POSTGRES_PASSWORD=catalog_pass_2027 \
+  --mount type=volume,source=catalog-pg-data,target=/var/lib/postgresql/data \
+  --mount type=bind,source="$PWD/init.sql",target=/docker-entrypoint-initdb.d/init.sql,readonly \
+  postgres:16-alpine
+docker exec catalog-db pg_isready -U catalog_user -d catalog
+docker run -d --name catalog-api --network catalog-edge-net -e DB_HOST=catalog-db catalog-api:1.0
+docker network connect catalog-db-net catalog-api
+docker exec catalog-api id
+docker run --rm --network catalog-edge-net alpine:3.21 wget -qO- http://catalog-api:8080/health
+docker run --rm --network catalog-edge-net alpine:3.21 wget -qO- http://catalog-api:8080/items
+```
+
+### 3. Write Data, Destroy PostgreSQL, Prove Persistence
+
+```bash
+docker run --rm --network catalog-edge-net alpine:3.21 wget -qO- --post-data='{"name":"Kubernetes 2027 Lab","category":"orchestration"}' --header='Content-Type: application/json' http://catalog-api:8080/items
+docker rm -f catalog-db
+docker run -d --name catalog-db --network catalog-db-net -e POSTGRES_DB=catalog -e POSTGRES_USER=catalog_user -e POSTGRES_PASSWORD=catalog_pass_2027 --mount type=volume,source=catalog-pg-data,target=/var/lib/postgresql/data postgres:16-alpine
+docker run --rm --network catalog-edge-net alpine:3.21 wget -qO- http://catalog-api:8080/items
+```
+
+### 4. Backup & Restore Verification on the PostgreSQL Volume
+
+```bash
+docker stop catalog-db
+docker run --rm --mount type=volume,source=catalog-pg-data,target=/source,readonly --mount type=bind,source="$PWD/backups",target=/backup alpine:3.21 tar -czf /backup/catalog-pg-backup.tar.gz -C /source .
+docker start catalog-db
+docker volume create catalog-pg-restored
+docker run --rm --mount type=volume,source=catalog-pg-restored,target=/target --mount type=bind,source="$PWD/backups",target=/backup,readonly alpine:3.21 tar -xzf /backup/catalog-pg-backup.tar.gz -C /target
+docker run --rm --mount type=volume,source=catalog-pg-restored,target=/data alpine:3.21 sh -c 'ls -ld /data /data/PG_VERSION && cat /data/PG_VERSION'
+```
+
+### 5. Live Troubleshooting Pass (Fixing a Missing Private Network)
+
+```bash
+docker run -d --name catalog-api-debug --network catalog-edge-net -e DB_HOST=catalog-db catalog-api:1.0
+docker run --rm --network catalog-edge-net alpine:3.21 wget -S -qO- http://catalog-api-debug:8080/health
+docker logs --tail 3 catalog-api-debug
+docker inspect --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' catalog-api-debug
+docker network connect catalog-db-net catalog-api-debug
+docker run --rm --network catalog-edge-net alpine:3.21 wget -qO- http://catalog-api-debug:8080/health
+```
+
+### Stage 4 Challenge (Before Starting Stage 5: Docker Compose)
+
+Put every skill from Stage 4 together without looking at the commands above:
+1. Create a fresh `--internal` bridge network named `challenge-db-net` and a labeled named volume `challenge-pg-data` (`keep=true`).
+2. Start PostgreSQL 16 attached only to `challenge-db-net` and prove with `docker run --rm --network challenge-db-net alpine:3.21 wget -T 2 -qO- https://example.com` that external egress is blocked.
+3. Run `catalog-api:1.0` connected to both `catalog-edge-net` and `challenge-db-net`, insert two new catalog items via `POST /items`, destroy and recreate PostgreSQL, and verify both items survive.
+4. Take a read-only `tar.gz` backup of `challenge-pg-data`, restore it into `challenge-pg-restored`, boot a second PostgreSQL container against `challenge-pg-restored`, and query `SELECT count(*) FROM items;` via `psql`.
+5. Run `docker volume prune -a -f --filter label!=keep=true` and verify `challenge-pg-data` survives while unlabeled scratch volumes are reclaimed.
+
+**Up Next — Stage 5 (Lesson 17):** Replace all of these manual `docker network`, `docker volume`, and `docker run` commands with one declarative `compose.yaml` file using Docker Compose from scratch.
