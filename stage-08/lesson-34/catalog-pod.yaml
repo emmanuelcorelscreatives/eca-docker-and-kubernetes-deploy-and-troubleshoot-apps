@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-pod
+  namespace: pods-lab
+  labels:
+    app: catalog-api
+spec:
+  containers:
+    - name: catalog-api
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080

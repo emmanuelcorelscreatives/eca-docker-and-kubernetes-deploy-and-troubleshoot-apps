@@ -1439,3 +1439,10 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - kubectl get pod catalog-api -n troubleshoot: Prints pods catalog-api not found, because Pod names include the ReplicaSet hash and a suffix.
 - kubectl get deployment catalog-api -n troubleshoot: Succeeds, because the Deployment itself is named catalog-api.
 
+## Lesson 34: Pods Explained: YAML Manifests, kubectl apply, describe and the Pod Lifecycle (`stage-08/lesson-34/`)
+
+- `nl -ba catalog-pod.yaml`: Shows the Pod manifest with line numbers. `apiVersion: v1` is the core API, `kind: Pod` selects a Pod, `metadata.name` is `catalog-pod`, and `metadata.namespace` is `pods-lab`. The container image is `catalog-api:3.1.0`, `imagePullPolicy: IfNotPresent` uses the image already on the node when it is present, and `containerPort: 8080` documents the listen port without publishing it.
+- `kubectl apply -f catalog-pod.yaml`: Sends the manifest to the API server. When the Pod does not exist yet, the reply is `pod/catalog-pod created`.
+- `kubectl get pods -n pods-lab -o wide`: Lists `catalog-pod` as ready `1/1`, status `Running`, restarts `0`, IP `10.244.0.30`, on node `fluency-control-plane`.
+- `kubectl describe pod catalog-pod -n pods-lab`: Prints the stored spec and live status together, including QoS class `BestEffort` and events Scheduled, Pulled, Created and Started.
+- `kubectl get pod catalog-pod -n pods-lab -o yaml`: Shows the stored object, including `restartPolicy: Always` and `status.phase: Running`.

@@ -88,3 +88,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 7, Lesson 31:** [kubectl Fluency, Namespaces, Labels, API Resources and the Headlamp UI](stage-07/lesson-31/README.md)
 - **Stage 7, Lesson 32:** [A Troubleshooting Method: Start from the Symptom and Follow the Evidence](stage-07/lesson-32/README.md)
 - **Stage 7, Lesson 33:** [Troubleshooting Drill: kubeconfig, Contexts, Wrong Namespace and kubectl Errors](stage-07/lesson-33/README.md)
+- **Stage 8, Lesson 34:** [Pods Explained: YAML Manifests, kubectl apply, describe and the Pod Lifecycle](stage-08/lesson-34/README.md)
