@@ -1322,3 +1322,20 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `sudo chown 10001:10001 /tmp/l25-root-data` | Fixes non-root `USER 10001:10001` `Permission denied` errors on bind-mounted directories. |
 | `docker volume create catalog-data && docker volume ls` | Contrasts clean named volumes against random 64-hex anonymous volumes. |
 | `docker exec port-ok sh -c 'id && ps aux && ls -la /app' && docker system df && docker container prune -f` | Inspects a live running container and reclaims stopped-container disk space safely. |
+
+---
+
+## Lesson 26: Milestone 3 — Ship a Hardened, Scanned, Signed and Digest-Pinned Catalog Image (`stage-06/lesson-26/`)
+
+| Command | What it does |
+| --- | --- |
+| `docker compose -f compose.registry.yaml up -d` | Starts the local OCI registry (`local-reg-l26`) on `127.0.0.1:5060`. |
+| `trivy image --severity HIGH,CRITICAL --exit-code 1 localhost:5060/catalog-api:2.6.0-vuln` | Fails the release gate on the vulnerable baseline (2,232 HIGH/CRITICAL CVEs). |
+| `DOCKER_BUILDKIT=1 docker build -f Dockerfile.hardened -t localhost:5060/catalog-api:2.6.0 . && docker push localhost:5060/catalog-api:2.6.0` | Builds the multi-stage non-root image (UID 10001, pip stripped) and pushes it to the local registry. |
+| `DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5060/catalog-api:2.6.0)` | Captures the immutable `sha256` image digest for scanning, signing, and pinning. |
+| `trivy image --severity HIGH,CRITICAL --exit-code 1 "$DIGEST" && trivy image --format cyclonedx --output sbom-cyclonedx.json "$DIGEST"` | Rescans clean (0 HIGH/CRITICAL, exit 0) and generates a 32-component CycloneDX SBOM. |
+| `cosign sign --key cosign.key --use-signing-config=false --new-bundle-format=false --tlog-upload=false -y "$DIGEST"` | Signs the immutable digest and pushes the `.sig` artifact to the registry. |
+| `cosign attest --key cosign.key --predicate sbom-cyclonedx.json --type cyclonedx --use-signing-config=false --new-bundle-format=false --tlog-upload=false -y "$DIGEST"` | Attaches the signed CycloneDX SBOM in-toto attestation (`.att`) to the digest. |
+| `cosign verify --key cosign.pub --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies the digest signature against `cosign.pub` before deployment. |
+| `docker compose -f compose.yaml up -d && curl -sf http://127.0.0.1:18086/health | jq .` | Runs the digest-pinned Catalog API + PostgreSQL 16 stack with `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, and resource limits, proving DB health. |
+| `docker exec catalog-api-l26 touch /app/probe.txt` | Verifies the read-only rootfs guardrail (`Read-only file system`, exit 1) while `/tmp` tmpfs remains writable. |

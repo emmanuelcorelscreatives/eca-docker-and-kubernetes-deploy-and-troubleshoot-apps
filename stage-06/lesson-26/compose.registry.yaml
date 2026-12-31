@@ -1,0 +1,7 @@
+services:
+  registry:
+    image: registry:2
+    container_name: local-reg-l26
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5060:5000"

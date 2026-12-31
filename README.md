@@ -80,3 +80,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 5, Lesson 20:** [Milestone 2 — Run the Catalog + PostgreSQL Stack with Secrets and Healthchecks](stages/stage-05/lesson-20-milestone-2-catalog-secrets-healthchecks/README.md)
 - **Stage 6, Lesson 21:** [Container Security: Non-Root Users, Capabilities, Read-Only Root and Isolation](stages/stage-06/lesson-21-container-security-runtime-hardening/README.md)
 - **Stage 6, Lesson 22:** [Registries: Tag, Push and Pull Images with Docker Hub and GHCR](stages/stage-06/lesson-22-registries-docker-hub-ghcr/README.md)
+- **Stage 6, Lesson 26 (Milestone 3):** [Milestone 3 — Ship a Hardened, Scanned, Signed and Digest-Pinned Catalog Image](stage-06/lesson-26/README.md)

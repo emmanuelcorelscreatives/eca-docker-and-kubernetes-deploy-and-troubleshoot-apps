@@ -1,0 +1,52 @@
+name: catalog-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: catalog-db-l26
+    environment:
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: catalog-dev-password
+      POSTGRES_DB: catalogdb
+    volumes:
+      - catalog_pgdata:/var/lib/postgresql/data
+    networks:
+      - catalog-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d catalogdb"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: localhost:5060/catalog-api@sha256:9d5cf4bc754ea683b79edd77306128722a29bcf5f15bcec1a3c4b912e00af44a
+    container_name: catalog-api-l26
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://catalog:catalog-dev-password@db:5432/catalogdb
+    ports:
+      - "127.0.0.1:18086:8080"
+    networks:
+      - catalog-net
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: "0.50"
+    pids_limit: 64
+
+volumes:
+  catalog_pgdata:
+
+networks:
+  catalog-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.26.0.0/24
