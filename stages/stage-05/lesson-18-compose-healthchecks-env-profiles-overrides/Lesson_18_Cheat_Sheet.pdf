@@ -1,0 +1,82 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3319 >>
+stream
+BT /F2 18 Tf 54 738.0 Td (Docker and Kubernetes 2027 ? Lesson 18 Cheat Sheet) Tj ET
+BT /F1 12 Tf 54 707.7 Td (Stage 5: Docker Compose for Multi-Container Apps \(2027\) | Emmanuel Corels) Tj ET
+BT /F1 12 Tf 54 691.5 Td (Academy) Tj ET
+BT /F1 11 Tf 54 667.3 Td (Topic: Compose Healthchecks, Dependencies, .env Files, Profiles and Overrides) Tj ET
+BT /F1 11 Tf 54 652.4 Td () Tj ET
+BT /F1 11 Tf 54 637.6 Td (1. EXTERNALIZE CONFIGURATION WITH .env & .env.example) Tj ET
+BT /F1 11 Tf 54 622.7 Td (Keep real credentials in .env \(gitignored\) and commit .env.example with) Tj ET
+BT /F1 11 Tf 54 607.9 Td (placeholders.) Tj ET
+BT /F1 11 Tf 54 593.0 Td (Compose automatically substitutes ${VAR} and ${VAR:-default} from .env.) Tj ET
+BT /F1 11 Tf 54 578.2 Td (  docker compose -f compose.yaml config) Tj ET
+BT /F1 11 Tf 54 563.3 Td (  docker compose -f compose.yaml config --services) Tj ET
+BT /F1 11 Tf 54 548.5 Td () Tj ET
+BT /F1 11 Tf 54 533.6 Td (2. ELIMINATE BOOT RACES \(healthcheck + service_healthy\)) Tj ET
+BT /F1 11 Tf 54 518.8 Td (Plain depends_on only waits for container start, NOT PostgreSQL readiness on port) Tj ET
+BT /F1 11 Tf 54 503.9 Td (5432.) Tj ET
+BT /F1 11 Tf 54 489.1 Td (Add pg_isready on db and an HTTP /health probe on api, then set condition:) Tj ET
+BT /F1 11 Tf 54 474.2 Td (service_healthy.) Tj ET
+BT /F1 11 Tf 54 459.4 Td (  docker compose -f compose.yaml up -d --build) Tj ET
+BT /F1 11 Tf 54 444.5 Td (  docker compose -f compose.yaml up -d --wait) Tj ET
+BT /F1 11 Tf 54 429.7 Td (docker inspect --format '{{.Name}}: {{.State.Health.Status}}' catalog-stack-db-1) Tj ET
+BT /F1 11 Tf 54 414.8 Td (catalog-stack-api-1) Tj ET
+BT /F1 11 Tf 54 400.0 Td () Tj ET
+BT /F1 11 Tf 54 385.1 Td (3. ON-DEMAND OPERATIONS TOOLS WITH PROFILES) Tj ET
+BT /F1 11 Tf 54 370.3 Td (Services with profiles: ["ops"] do not start during default docker compose up.) Tj ET
+BT /F1 11 Tf 54 355.4 Td (Enable explicitly with --profile ops and include --profile ops during teardown.) Tj ET
+BT /F1 11 Tf 54 340.6 Td (  docker compose -f compose.yaml --profile ops up -d) Tj ET
+BT /F1 11 Tf 54 325.7 Td (docker compose -f compose.yaml exec -T db-client psql -h db -U catalog_user -d) Tj ET
+BT /F1 11 Tf 54 310.9 Td (catalog -c 'SELECT * FROM items;') Tj ET
+BT /F1 11 Tf 54 296.0 Td (  docker compose -f compose.yaml --profile ops down -v) Tj ET
+BT /F1 11 Tf 54 281.2 Td () Tj ET
+BT /F1 11 Tf 54 266.3 Td (4. AUTOMATIC VS EXPLICIT OVERRIDE FILES) Tj ET
+BT /F2 9 Tf 57.0 239.5 Td (Command) Tj ET
+BT /F2 9 Tf 225.0 239.5 Td (Files Merged) Tj ET
+BT /F2 9 Tf 393.0 239.5 Td (Use Case) Tj ET
+0.85 G 54 233.5 m 558 233.5 l 0.5 w S 0 G
+BT /F1 9 Tf 57.0 221.5 Td (docker compose config / up -d) Tj ET
+BT /F1 9 Tf 225.0 221.5 Td (compose.yaml + compose.overrid) Tj ET
+BT /F1 9 Tf 393.0 221.5 Td (Local dev \(LOG_LEVEL=debug\)) Tj ET
+0.85 G 54 215.5 m 558 215.5 l 0.5 w S 0 G
+BT /F1 9 Tf 57.0 203.5 Td (docker compose -f compose.yaml) Tj ET
+BT /F1 9 Tf 225.0 203.5 Td (compose.yaml only) Tj ET
+BT /F1 9 Tf 393.0 203.5 Td (Base config without local over) Tj ET
+0.85 G 54 197.5 m 558 197.5 l 0.5 w S 0 G
+BT /F1 9 Tf 57.0 185.5 Td (docker compose -f compose.yaml) Tj ET
+BT /F1 9 Tf 225.0 185.5 Td (compose.yaml + compose.prod.ya) Tj ET
+BT /F1 9 Tf 393.0 185.5 Td (Prod \(restart, warn logs, 256M) Tj ET
+0.85 G 54 179.5 m 558 179.5 l 0.5 w S 0 G
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000260 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+3767
+%%EOF
