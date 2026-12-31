@@ -8,7 +8,7 @@
 
 ## About This Course
 
-A complete, hands-on 2027 engineering course covering **Docker** (Stages 1–5, Lessons 1–26) and **Kubernetes** (Stages 6–16, Lessons 27–103) from first principles through production deployment, security, observability, cluster operations, and systematic troubleshooting.
+A complete, hands-on 2027 engineering course covering **Docker** (Stages 1–6, Lessons 1–26) and **Kubernetes** (Stages 7–16, Lessons 27–103) from first principles through production deployment, security, observability, cluster operations, and systematic troubleshooting.
 
 Throughout the course you build, containerize, deploy, secure, observe, scale, back up, intentionally break, and repair the **Catalog** Python web application backed by **PostgreSQL** (`app/`).
 
@@ -59,6 +59,16 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 ### Published / In-Production Lessons
 
 - **Stage 1, Lesson 1:** [Containers vs Virtual Machines: Images, Containers, Registries and Orchestrators](stages/stage-01/lesson-01-containers-vs-virtual-machines/README.md)
+- **Stage 1, Lesson 2:** [Meet the Catalog App: The Project We Package, Deploy, Break and Repair](stages/stage-01/lesson-02-meet-the-catalog-app/README.md)
+- **Stage 1, Lesson 3:** [Install Docker Engine on Linux from Scratch and Check the containerd Image Store](stages/stage-01/lesson-03-install-docker-engine/README.md)
+- **Stage 1, Lesson 4:** [Docker Desktop, VS Code Docker Extension and the CLI: One Workflow, Three Views](stages/stage-01/lesson-04-docker-desktop-vscode-cli/README.md)
+- **Stage 2, Lesson 5:** [Run, Inspect and Read Logs from Your First Containers: run, ps, logs and exec](stages/stage-02/lesson-05-run-inspect-read-logs/README.md)
+- **Stage 2, Lesson 6:** [Images, Tags, Digests and the Local Image Store: Pulling from Docker Hub](stages/stage-02/lesson-06-images-tags-digests/README.md)
+- **Stage 2, Lesson 7:** [Container Lifecycle, Ports, Environment Variables and Resource Limits](stages/stage-02/lesson-07-container-lifecycle-ports-resources/README.md)
+- **Stage 3, Lesson 8:** [Write Your First Dockerfile Line by Line: FROM, WORKDIR, COPY, RUN and CMD](stages/stage-03/lesson-08-write-your-first-dockerfile/README.md)
+- **Stage 3, Lesson 9:** [Build Context, .dockerignore, Image Layers and the Build Cache](stages/stage-03/lesson-09-build-context-dockerignore-cache/README.md)
+- **Stage 3, Lesson 10:** [ENTRYPOINT vs CMD, Shell vs Exec Form, and Signals When a Container Stops](stages/stage-03/lesson-10-entrypoint-cmd-shell-exec-signals/README.md)
+- **Stage 3, Lesson 11:** [Multi-Stage Builds: Small, Clean Runtime Images for the Catalog App](stages/stage-03/lesson-11-multi-stage-builds/README.md)
 - **Stage 3, Lesson 12:** [BuildKit and Buildx — Build Secrets, Cache Mounts and Multi-Platform Images (2027)](stages/stage-03/lesson-12-buildkit-buildx/README.md)
 - **Stage 4, Lesson 13:** [Docker Networks and Container DNS: Bridge, Host, None and User-Defined Networks (2027)](stages/stage-04/lesson-13-docker-networks-dns/README.md)
 - **Stage 4, Lesson 14:** [Bind Mounts, Named Volumes and tmpfs: Where Container Data Really Lives (2027)](stages/stage-04/lesson-14-bind-mounts-volumes-tmpfs/README.md)

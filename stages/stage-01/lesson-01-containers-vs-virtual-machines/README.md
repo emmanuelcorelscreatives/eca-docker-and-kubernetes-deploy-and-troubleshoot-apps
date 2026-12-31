@@ -29,3 +29,7 @@
 ## Commands Used in This Lesson
 
 See [**COMMANDS_AND_EXPLANATIONS.md**](../../../COMMANDS_AND_EXPLANATIONS.md#lesson-1-containers-vs-virtual-machines--images-containers-registries-and-orchestrators) for every command with line-by-line explanations.
+
+## Lesson Resources
+
+- [Lesson 1 Cheat Sheet (PDF)](Lesson_01_Cheat_Sheet.pdf)
