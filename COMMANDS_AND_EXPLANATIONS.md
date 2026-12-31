@@ -1456,3 +1456,14 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/init.txt`: Prints `prepared-by-init`, written by the init container before `catalog-api` started.
 - `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/status.txt`: Prints `catalog-ready`.
 - `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/sidecar.log`: Prints the UTC timestamps written by `log-sidecar` into the shared volume.
+
+## Lesson 36: ReplicaSets and Deployments: Desired State, Self-Healing and Rolling Updates (`stage-08/lesson-36/`)
+
+- `nl -ba catalog-deploy.yaml`: Shows the Deployment manifest with line numbers. `apiVersion: apps/v1` is the apps API, `kind: Deployment` manages replicas, `metadata.name` is `catalog`, and `metadata.namespace` is `pods-lab`. `spec.replicas: 2` is the desired count. The selector `app: catalog` must match the Pod template labels. The container image starts as `catalog-api:3.1.0`.
+- `kubectl apply -f catalog-deploy.yaml`: Sends the Deployment to the API server. When the Deployment does not exist yet, the reply is `deployment.apps/catalog created`.
+- `kubectl rollout status deployment/catalog -n pods-lab`: Waits until the desired replicas are available, then reports that the Deployment successfully rolled out.
+- `kubectl get deploy,rs,pods -n pods-lab -o wide`: Shows the three layers together. The Deployment is ready `2/2`, the ReplicaSet has desired `2`, and the two catalog Pods are each ready `1/1` and `Running`.
+- `kubectl delete pod <one-catalog-pod> -n pods-lab`: Removes one Pod. The ReplicaSet creates a replacement with a new name, and the Deployment returns to ready `2/2`.
+- `kubectl set image deployment/catalog catalog-api=catalog-api:3.2.0 -n pods-lab`: Changes the Pod template image. The new ReplicaSet `catalog-6d79cf7cf7` scales to desired `2`, and the old ReplicaSet `catalog-7857c6c9d8` scales to desired `0`.
+- `kubectl rollout history deployment/catalog -n pods-lab`: Lists revision `1` and revision `2`.
+- `kubectl describe deployment catalog -n pods-lab`: Shows strategy `RollingUpdate`, `25% max unavailable`, `25% max surge`, image `catalog-api:3.2.0`, and revision `2`.
