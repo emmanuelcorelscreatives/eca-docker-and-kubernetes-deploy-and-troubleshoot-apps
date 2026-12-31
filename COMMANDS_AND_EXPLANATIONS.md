@@ -1446,3 +1446,13 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl get pods -n pods-lab -o wide`: Lists `catalog-pod` as ready `1/1`, status `Running`, restarts `0`, IP `10.244.0.30`, on node `fluency-control-plane`.
 - `kubectl describe pod catalog-pod -n pods-lab`: Prints the stored spec and live status together, including QoS class `BestEffort` and events Scheduled, Pulled, Created and Started.
 - `kubectl get pod catalog-pod -n pods-lab -o yaml`: Shows the stored object, including `restartPolicy: Always` and `status.phase: Running`.
+
+## Lesson 35: Multi-Container Pods: Init Containers, Sidecars and Shared Volumes (`stage-08/lesson-35/`)
+
+- `nl -ba catalog-multi.yaml`: Shows the multi-container Pod manifest. `shared-data` is an `emptyDir`. `prepare-catalog` is an init container that writes `catalog-ready` and `prepared-by-init`, then exits. `log-sidecar` is an init container with `restartPolicy: Always`, which keeps it running as a sidecar and appends a UTC timestamp to `sidecar.log` every five seconds. `catalog-api` is the application container, image `catalog-api:3.1.0`, `containerPort: 8080`. All three mount `shared-data` at `/data`.
+- `kubectl apply -f catalog-multi.yaml`: Sends the manifest to the API server. When this manifest is already applied, the reply is `pod/catalog-multi configured`.
+- `kubectl get pods -n pods-lab -o wide`: Lists `catalog-multi` as ready `2/2`, status `Running`, restarts `0`, IP `10.244.0.33`, on node `fluency-control-plane`. Ready `2/2` counts `catalog-api` and `log-sidecar`. `catalog-pod` stays ready `1/1` at `10.244.0.30`.
+- `kubectl describe pod catalog-multi -n pods-lab`: Shows `prepare-catalog` Terminated with reason Completed and exit code 0, `log-sidecar` Running under Init Containers, `catalog-api` Running, and `shared-data` as an EmptyDir.
+- `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/init.txt`: Prints `prepared-by-init`, written by the init container before `catalog-api` started.
+- `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/status.txt`: Prints `catalog-ready`.
+- `kubectl exec catalog-multi -n pods-lab -c catalog-api -- cat /data/sidecar.log`: Prints the UTC timestamps written by `log-sidecar` into the shared volume.
