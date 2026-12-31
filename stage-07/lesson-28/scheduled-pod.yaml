@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: arch-probe
+  labels:
+    app: arch-probe
+spec:
+  containers:
+    - name: api
+      image: catalog-api:2.8.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080

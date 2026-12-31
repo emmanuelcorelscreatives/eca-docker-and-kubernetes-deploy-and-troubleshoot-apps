@@ -1355,3 +1355,17 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `kubectl scale deployment/catalog-api --replicas=5` | Scales the Deployment declaratively without manual port mapping or proxy edits. |
 | `kubectl set image deployment/catalog-api api=catalog-api:2.7.1 && kubectl rollout status deployment/catalog-api && kubectl rollout history deployment/catalog-api` | Performs a zero-downtime rolling update to `2.7.1` and inspects tracked revision history. |
 | `kubectl get deploy,rs,svc,pods -l app=catalog-api` | Displays the full declarative object graph (Deployment, ReplicaSets, Service, and Pods). |
+
+## Lesson 28: Kubernetes Architecture — API Server, etcd, Scheduler, Controllers and kubelet (`stage-07/lesson-28/`)
+
+| Command | What it does |
+| --- | --- |
+| `kind create cluster --config kind-multinode.yaml --wait 120s` | Creates a 3-node local Kubernetes cluster (1 control-plane + 2 workers) for inspecting live architecture components. |
+| `kubectl -n kube-system get pods -o wide` | Lists all running control-plane and cluster system Pods (`kube-apiserver`, `etcd`, `kube-scheduler`, `kube-controller-manager`, `coredns`, `kube-proxy`, `kindnet`). |
+| `docker exec arch-lab-control-plane ls -la /etc/kubernetes/manifests` | Shows the four static Pod manifests watched directly by `kubelet` on the control-plane node. |
+| `kubectl get pods -n kube-system -v=6` | Prints the raw HTTPS REST GET call made by `kubectl` to `kube-apiserver` (`200 OK`). |
+| `kubectl get --raw '/readyz?verbose' && kubectl api-resources` | Queries the raw API server readiness checks (`ping`, `etcd`, `informer-sync`) and lists supported API resource types. |
+| `kubectl -n kube-system exec etcd-arch-lab-control-plane -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key get /registry/deployments/default/catalog-api --keys-only` | Authenticates to `etcd` with its TLS certs and proves where the `catalog-api` Deployment is persisted. |
+| `kubectl apply -f unschedulable-pod.yaml && kubectl get events --field-selector involvedObject.name=arch-gpu-pending --sort-by=.lastTimestamp` | Demonstrates a Pod stuck `Pending` and inspects the scheduler's `Warning FailedScheduling` event. |
+| `kubectl scale deployment/catalog-api --replicas=4 && kubectl get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'` | Scales the Deployment across both worker nodes and traces the `Pod -> ReplicaSet -> Deployment` `ownerReferences` chain. |
+| `docker exec arch-lab-worker crictl ps && docker exec arch-lab-worker systemctl status kubelet --no-pager` | Inspects live `containerd` containers via CRI and verifies `kubelet` running as a native systemd service on a worker node. |
