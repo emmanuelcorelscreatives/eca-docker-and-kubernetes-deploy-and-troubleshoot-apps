@@ -79,3 +79,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 5, Lesson 19:** [Compose for Development: Watch Mode, Bind-Mounted Code and Compose Secrets](stages/stage-05/lesson-19-compose-dev-watch-secrets/README.md)
 - **Stage 5, Lesson 20:** [Milestone 2 — Run the Catalog + PostgreSQL Stack with Secrets and Healthchecks](stages/stage-05/lesson-20-milestone-2-catalog-secrets-healthchecks/README.md)
 - **Stage 6, Lesson 21:** [Container Security: Non-Root Users, Capabilities, Read-Only Root and Isolation](stages/stage-06/lesson-21-container-security-runtime-hardening/README.md)
+- **Stage 6, Lesson 22:** [Registries: Tag, Push and Pull Images with Docker Hub and GHCR](stages/stage-06/lesson-22-registries-docker-hub-ghcr/README.md)

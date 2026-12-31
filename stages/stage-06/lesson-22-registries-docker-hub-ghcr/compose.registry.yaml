@@ -1,0 +1,7 @@
+services:
+  registry:
+    image: registry:2
+    container_name: local-reg
+    ports:
+      - "5050:5000"
+    restart: unless-stopped

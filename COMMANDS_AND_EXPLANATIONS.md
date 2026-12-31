@@ -1261,3 +1261,19 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `docker compose exec -T api sh -c 'id && grep -E "^(NoNewPrivs\|CapEff):" /proc/1/status'` | Runs a noninteractive command inside the API service to verify its user, capabilities, and privilege restriction. |
 | `docker run --rm --network catalog-stack_edge-net alpine:3.21 sh -c 'for p in health cache-test items; do wget -qO- http://api:8080/$p; done'` | Uses a temporary container on edge-net to verify health, temporary writes, and a query against PostgreSQL. |
 | `docker compose down -v && docker compose ps -a` | Removes the lab containers, networks, and named volume, then lists all remaining Compose containers. Omit -v to preserve database data. |
+
+---
+
+## Lesson 22: Registries — Tag, Push and Pull Images with Docker Hub and GHCR
+
+| Command | What It Does |
+|---|---|
+| `docker run -d --name local-reg -p 5050:5000 registry:2` | Starts a local OCI/Docker v2 registry on `localhost:5050` with zero external credentials |
+| `docker tag catalog-api:hardened localhost:5050/catalog/api:v2.1.0` | Creates a lightweight tag pointer sharing the same Image ID for the local registry |
+| `docker tag catalog-api:hardened ghcr.io/emmanuelcorels/catalog-api:v2.1.0` | Tags an image using the GitHub Container Registry `ghcr.io/OWNER/IMAGE:TAG` convention |
+| `docker push localhost:5050/catalog/api:v2.1.0` | Pushes layers and manifest to the local registry and returns its SHA-256 digest |
+| `curl -s http://localhost:5050/v2/catalog/api/tags/list` | Queries the live Registry v2 HTTP API to list stored tags |
+| `docker pull "localhost:5050/catalog/api@sha256:..."` | Pulls an image pinned by its immutable cryptographic manifest digest |
+| `echo "$GHCR_TOKEN" \| docker login ghcr.io -u OWNER --password-stdin` | Authenticates safely to GHCR without exposing tokens in shell history |
+| `docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile.multiarch -t localhost:5050/catalog/api:multiarch --push .` | Builds and pushes a unified multi-architecture OCI Image Index |
+| `docker buildx imagetools inspect localhost:5050/catalog/api:multiarch` | Inspects the multi-platform OCI Image Index and per-architecture manifest digests |
