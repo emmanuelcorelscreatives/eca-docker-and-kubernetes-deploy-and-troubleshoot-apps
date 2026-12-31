@@ -1395,3 +1395,16 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `docker save catalog-api:3.0.0 -o /tmp/catalog-api-3.0.0.tar && k3d image import /tmp/catalog-api-3.0.0.tar -c k3s-lab`: Imports the local image archive into every k3d node's containerd runtime.
 - `docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.PIDs}}"`: Captures real CPU, RAM, and PID counts for apples-to-apples cluster comparison.
 - `minikube delete -p mk-lab && k3d cluster delete k3s-lab && kind delete cluster --name kind-bench`: Tears down every local cluster cleanly so zero containers remain.
+
+## Lesson 31: kubectl Fluency, Namespaces, Labels, API Resources and the Headlamp UI (`stage-07/lesson-31/`)
+
+- `kubectl config get-contexts && kubectl config current-context`: Lists kubeconfig contexts and prints the active context (`kind-fluency`) and its default namespace.
+- `kubectl api-resources`: Prints every resource name the API server supports, along with its shortname, API version, and whether it is namespaced.
+- `kubectl get pods -o wide && kubectl describe deployment catalog-api && kubectl explain pod.spec.containers.image`: Compares wide table output (Pod IP + node), plain-English object state and Events, and inline API field documentation.
+- `kubectl get pods -l app=catalog-api -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.podIP}{" "}{.status.phase}{"\n"}{end}'`: Extracts exact Pod fields with JSONPath for scripts, alongside `-o custom-columns` for custom tables.
+- `kubectl create namespace catalog-dev && kubectl config set-context --current --namespace=catalog-dev`: Creates the `catalog-dev` namespace and sets it as the default namespace on the active context.
+- `kubectl label pods -n catalog-dev -l app=catalog-api tier=backend env=dev && kubectl get pods -n catalog-dev -l tier=backend --show-labels`: Labels running Pods and filters them with a label selector (`-l`) while displaying all labels.
+- `kubectl annotate deployment catalog-api -n catalog-dev owner=catalog-team note='fluency lab'`: Stores non-identifying metadata on the Deployment without affecting label selectors.
+- `kubectl patch deployment catalog-api -n catalog-dev --type=merge -p '{"spec":{"replicas":3}}'`: Applies a targeted merge patch to scale replicas live, followed by `kubectl edit` to edit the live YAML.
+- `kubectl diff -n catalog-dev -f catalog-deploy-only.yaml && kubectl apply --dry-run=server -n catalog-dev -f catalog-deploy-only.yaml`: Previews exact server-side diffs (exit 1 when differences exist) and validates manifests on the API server without persisting changes.
+- `kubectl -n kube-system create serviceaccount headlamp-admin && kubectl create clusterrolebinding headlamp-admin --clusterrole=cluster-admin --serviceaccount=kube-system:headlamp-admin && kubectl apply -f headlamp-v0.47.0.yaml && kubectl -n kube-system port-forward svc/headlamp 18081:80 && kubectl create token headlamp-admin -n kube-system --duration=24h`: Installs pinned Headlamp `v0.47.0`, forwards local port `18081` to the Headlamp Service, and generates a fresh authentication token for the browser UI.
