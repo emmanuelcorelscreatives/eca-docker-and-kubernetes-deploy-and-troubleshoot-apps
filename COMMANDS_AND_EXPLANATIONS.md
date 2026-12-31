@@ -1423,3 +1423,19 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl -n troubleshoot describe service catalog-api`: Shows `Selector: app=catalog-api-v2` and an empty Endpoints line.
 - `kubectl -n troubleshoot get pods --show-labels`: Shows the Pod label `app=catalog-api`, which does not match the broken selector.
 - `kubectl -n troubleshoot apply -f catalog-service.yaml`: Restores selector `app=catalog-api` and endpoints `10.244.0.10:8080,10.244.0.11:8080`.
+
+## Lesson 33: Troubleshooting Drill: kubeconfig, Contexts, Wrong Namespace and kubectl Errors (stage-07/lesson-33/)
+
+- echo of KUBECONFIG: Prints /tmp/l31-kubeconfig, the kubeconfig for the fluency kind cluster.
+- kubectl config get-contexts: Lists context kind-fluency. The star marks it current, and the NAMESPACE column is catalog-dev.
+- kubectl config current-context: Prints kind-fluency.
+- kubectl config view --minify: Prints only the active cluster, context, and user. The server is https://127.0.0.1:37159, and the context joins cluster kind-fluency, user kind-fluency, and namespace catalog-dev.
+- kubectl get pods: With no namespace flag, lists the catalog-dev Pods catalog-api-74c4ffcfcd-g7z9p and catalog-api-74c4ffcfcd-trcnt.
+- KUBECONFIG=/tmp/l33-missing-kubeconfig kubectl get pods: The file does not exist, so kubectl falls back to localhost:8080 and prints that the connection to localhost:8080 was refused.
+- kubectl config use-context kind-missing: Prints that no context exists with the name kind-missing. The current context stays kind-fluency.
+- kubectl get pods -n troubleshoot: Lists catalog-api-74c4ffcfcd-8rrr4 and catalog-api-74c4ffcfcd-s5q4r.
+- kubectl get pods -n troubleshoot-lab: Prints no resources found in troubleshoot-lab namespace, and exits 0. kubectl get namespaces shows troubleshoot and does not show troubleshoot-lab.
+- kubectl get podss: Prints that the server doesn't have a resource type podss. kubectl api-resources shows the real resource name pods, short name po.
+- kubectl get pod catalog-api -n troubleshoot: Prints pods catalog-api not found, because Pod names include the ReplicaSet hash and a suffix.
+- kubectl get deployment catalog-api -n troubleshoot: Succeeds, because the Deployment itself is named catalog-api.
+
