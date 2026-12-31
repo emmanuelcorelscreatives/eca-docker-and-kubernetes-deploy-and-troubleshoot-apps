@@ -1369,3 +1369,17 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `kubectl apply -f unschedulable-pod.yaml && kubectl get events --field-selector involvedObject.name=arch-gpu-pending --sort-by=.lastTimestamp` | Demonstrates a Pod stuck `Pending` and inspects the scheduler's `Warning FailedScheduling` event. |
 | `kubectl scale deployment/catalog-api --replicas=4 && kubectl get pod <pod> -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'` | Scales the Deployment across both worker nodes and traces the `Pod -> ReplicaSet -> Deployment` `ownerReferences` chain. |
 | `docker exec arch-lab-worker crictl ps && docker exec arch-lab-worker systemctl status kubelet --no-pager` | Inspects live `containerd` containers via CRI and verifies `kubelet` running as a native systemd service on a worker node. |
+
+## Lesson 29: Install kubectl and kind from Scratch and Create a Multi-Node Local Cluster (`stage-07/lesson-29/`)
+
+| Command | What it does |
+| --- | --- |
+| `curl -fsSLO "https://dl.k8s.io/release/v1.38.0/bin/linux/amd64/kubectl" && curl -fsSLO "https://dl.k8s.io/release/v1.38.0/bin/linux/amd64/kubectl.sha256"` | Downloads the pinned `kubectl v1.38.0` Linux binary and its official SHA-256 digest file. |
+| `echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c - && sha256sum -c kind-linux-amd64.sha256sum` | Verifies both downloaded binaries against their official SHA-256 checksums before installation. |
+| `sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl && sudo install -o root -g root -m 0755 kind-linux-amd64 /usr/local/bin/kind` | Installs verified `kubectl` and `kind` binaries onto the system `PATH` with safe permissions. |
+| `kubectl completion bash > ~/.kube/completion.bash.inc && source ~/.kube/completion.bash.inc && alias k=kubectl && complete -o default -F __start_kubectl k` | Enables `kubectl` bash tab-completion and binds the short `k` alias with completion. |
+| `kind create cluster --config kind-config.yaml --wait 120s` | Creates a 3-node local Kubernetes cluster (`dev-cluster`) with pinned `kindest/node:v1.37.0` and `extraPortMappings`. |
+| `kind get clusters && kubectl cluster-info && kubectl get nodes -o wide && kubectl config view --minify && docker ps` | Inspects the running cluster, active `kind-dev-cluster` kubeconfig context, and underlying Docker node containers. |
+| `kind load docker-image catalog-api:2.9.0 --name dev-cluster && kubectl apply -f catalog-nodeport.yaml && curl -sf http://127.0.0.1:18089/health` | Loads a local Docker image into node `containerd`, deploys it, and verifies HTTP reachability through `extraPortMappings`. |
+| `kind export kubeconfig --name dev-cluster` | Restores the active kubeconfig context when `kubectl` falls back to `localhost:8080`. |
+| `kind delete cluster --name dev-cluster && kind create cluster --config kind-config.yaml --wait 120s` | Cleanly tears down and recreates a fresh 3-node cluster from the Git-tracked config file. |
