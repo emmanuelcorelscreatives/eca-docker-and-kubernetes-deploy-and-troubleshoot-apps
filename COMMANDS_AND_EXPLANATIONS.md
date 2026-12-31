@@ -1408,3 +1408,18 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl patch deployment catalog-api -n catalog-dev --type=merge -p '{"spec":{"replicas":3}}'`: Applies a targeted merge patch to scale replicas live, followed by `kubectl edit` to edit the live YAML.
 - `kubectl diff -n catalog-dev -f catalog-deploy-only.yaml && kubectl apply --dry-run=server -n catalog-dev -f catalog-deploy-only.yaml`: Previews exact server-side diffs (exit 1 when differences exist) and validates manifests on the API server without persisting changes.
 - `kubectl -n kube-system create serviceaccount headlamp-admin && kubectl create clusterrolebinding headlamp-admin --clusterrole=cluster-admin --serviceaccount=kube-system:headlamp-admin && kubectl apply -f headlamp-v0.47.0.yaml && kubectl -n kube-system port-forward svc/headlamp 18081:80 && kubectl create token headlamp-admin -n kube-system --duration=24h`: Installs pinned Headlamp `v0.47.0`, forwards local port `18081` to the Headlamp Service, and generates a fresh authentication token for the browser UI.
+
+## Lesson 32: A Troubleshooting Method: Start from the Symptom and Follow the Evidence (`stage-07/lesson-32/`)
+
+- `kubectl -n troubleshoot get pods`: Shows the healthy baseline, two Catalog API replicas `1/1 Running`, and later the failing Pod status (`ImagePullBackOff` or `CrashLoopBackOff`).
+- `kubectl -n troubleshoot get service catalog-api`: Shows the ClusterIP Service `catalog-api` at `10.96.131.20`.
+- `kubectl -n troubleshoot get endpoints catalog-api`: Lists `10.244.0.10:8080,10.244.0.11:8080` when the selector matches, or `<none>` when it does not.
+- `kubectl -n troubleshoot apply -f catalog-bad-image-deploy.yaml`: Rolls the Deployment to missing tag `catalog-api:3.1.9`. The new Pod reaches `ImagePullBackOff` while the old replicas stay Running.
+- `kubectl -n troubleshoot describe pod POD`: Prints the event timeline. For the pull failure: Scheduled, Failed to pull `catalog-api:3.1.9`, ErrImagePull, ImagePullBackOff. For the crash: Pulled, Started, Back-off restarting failed container.
+- `kubectl -n troubleshoot apply -f catalog-crash-deploy.yaml`: Starts a container that prints `catalog failed to load config` and exits 1, which becomes `CrashLoopBackOff`.
+- `kubectl -n troubleshoot logs POD` and `kubectl -n troubleshoot logs POD --previous`: Print `catalog failed to load config` from the current and previous crashed container.
+- `kubectl -n troubleshoot apply -f catalog-deploy-only.yaml`: Restores image `catalog-api:3.1.0` and the original command so both replicas return to Running.
+- `kubectl -n troubleshoot apply -f catalog-service-bad-selector.yaml`: Sets the Service selector to `app=catalog-api-v2`. Pods stay Running and labeled `app=catalog-api`, and endpoints become empty.
+- `kubectl -n troubleshoot describe service catalog-api`: Shows `Selector: app=catalog-api-v2` and an empty Endpoints line.
+- `kubectl -n troubleshoot get pods --show-labels`: Shows the Pod label `app=catalog-api`, which does not match the broken selector.
+- `kubectl -n troubleshoot apply -f catalog-service.yaml`: Restores selector `app=catalog-api` and endpoints `10.244.0.10:8080,10.244.0.11:8080`.

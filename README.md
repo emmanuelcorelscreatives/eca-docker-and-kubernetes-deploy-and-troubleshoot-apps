@@ -86,3 +86,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 7, Lesson 29:** [Install kubectl and kind from Scratch and Create a Multi-Node Local Cluster](stage-07/lesson-29/README.md)
 - **Stage 7, Lesson 30:** [minikube, k3s and Docker Desktop Kubernetes: Comparing Local Clusters](stage-07/lesson-30/README.md)
 - **Stage 7, Lesson 31:** [kubectl Fluency, Namespaces, Labels, API Resources and the Headlamp UI](stage-07/lesson-31/README.md)
+- **Stage 7, Lesson 32:** [A Troubleshooting Method: Start from the Symptom and Follow the Evidence](stage-07/lesson-32/README.md)
