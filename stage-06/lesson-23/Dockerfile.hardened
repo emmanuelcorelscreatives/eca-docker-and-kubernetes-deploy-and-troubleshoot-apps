@@ -1,0 +1,15 @@
+# Multi-stage hardened build for Lesson 23: eliminates OS/toolchain CVEs
+FROM python:3.12-alpine AS builder
+WORKDIR /build
+COPY app.py .
+RUN python3 -m py_compile app.py
+
+FROM python:3.12-alpine
+WORKDIR /app
+RUN apk upgrade --no-cache && \
+    addgroup -g 10001 -S appgroup && \
+    adduser -u 10001 -S appuser -G appgroup
+COPY --from=builder --chown=10001:10001 /build/app.py ./app.py
+USER 10001:10001
+EXPOSE 8080
+CMD ["python3", "app.py"]

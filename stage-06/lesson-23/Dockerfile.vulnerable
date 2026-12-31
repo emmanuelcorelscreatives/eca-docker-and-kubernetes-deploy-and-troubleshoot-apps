@@ -1,0 +1,6 @@
+# Deliberately outdated base image for Lesson 23 CVE scanning demo
+FROM python:3.9.16-bullseye
+WORKDIR /app
+COPY app.py .
+EXPOSE 8080
+CMD ["python3", "app.py"]

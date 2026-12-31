@@ -1277,3 +1277,19 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `echo "$GHCR_TOKEN" \| docker login ghcr.io -u OWNER --password-stdin` | Authenticates safely to GHCR without exposing tokens in shell history |
 | `docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile.multiarch -t localhost:5050/catalog/api:multiarch --push .` | Builds and pushes a unified multi-architecture OCI Image Index |
 | `docker buildx imagetools inspect localhost:5050/catalog/api:multiarch` | Inspects the multi-platform OCI Image Index and per-architecture manifest digests |
+
+---
+
+## Lesson 23: Image Scanning and SBOMs with Docker Scout and Trivy: Fixing Findings (`stage-06/lesson-23/`)
+
+| Command | What it does |
+| --- | --- |
+| `grep " trivy_0.77.0_Linux-64bit.tar.gz$" trivy_0.77.0_checksums.txt \| sha256sum -c -` | Verifies the SHA-256 checksum of the pinned Trivy v0.77.0 release archive before installing. |
+| `docker build -f Dockerfile.vulnerable -t catalog-api:v1-vuln .` | Builds the deliberately outdated Python 3.9.16 Bullseye image (906 MB) to observe real CVEs. |
+| `trivy image --scanners vuln --severity HIGH,CRITICAL --format table catalog-api:v1-vuln` | Scans the vulnerable image and lists HIGH/CRITICAL CVEs (260 CRITICAL, 3,990 HIGH). |
+| `trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed catalog-api:v1-vuln` | Enforces a CI security gate that exits 1 when fixable HIGH or CRITICAL CVEs are present. |
+| `docker build -f Dockerfile.hardened -t catalog-api:v2-fixed .` | Builds the multi-stage Python 3.12 Alpine image with `apk upgrade --no-cache` and non-root `USER 10001:10001` (54.5 MB, 0 HIGH/CRITICAL CVEs). |
+| `trivy image --format cyclonedx --output sbom-cyclonedx.json catalog-api:v2-fixed` | Generates a CycloneDX 1.7 SBOM (40 components) for automated vulnerability tracking. |
+| `trivy image --format spdx-json --output sbom-spdx.json catalog-api:v2-fixed` | Generates an SPDX 2.3 SBOM (41 packages) for compliance and licensing audits. |
+| `docker buildx build --builder sbom-builder --sbom=true --provenance=mode=max -f Dockerfile.hardened -t localhost:5050/catalog-api:v2-attested --push .` | Pushes the hardened image with embedded Syft SBOM and SLSA provenance attestations inside the OCI Image Index. |
+| `docker buildx imagetools inspect localhost:5050/catalog-api:v2-attested --format '{{json .Provenance}}'` | Inspects the SLSA provenance attestation linked to the pushed image digest. |

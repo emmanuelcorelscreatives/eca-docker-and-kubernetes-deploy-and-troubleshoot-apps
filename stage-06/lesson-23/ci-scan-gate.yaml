@@ -1,0 +1,21 @@
+# CI security gate example: fail pipeline on fixable HIGH/CRITICAL CVEs
+name: container-security-gate
+on: [push, pull_request]
+jobs:
+  trivy-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build hardened image
+        run: docker build -f Dockerfile.hardened -t catalog-api:ci .
+      - name: Scan with Trivy (fail on fixable HIGH/CRITICAL)
+        run: |
+          trivy image --exit-code 1 \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            catalog-api:ci
+      - name: Export CycloneDX SBOM artifact
+        run: |
+          trivy image --format cyclonedx \
+            --output sbom-cyclonedx.json \
+            catalog-api:ci
