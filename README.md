@@ -84,3 +84,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 7, Lesson 27:** [Why Kubernetes: From One Docker Host to a Self-Healing Cluster](stage-07/lesson-27/README.md)
 - **Stage 7, Lesson 28:** [Kubernetes Architecture: API Server, etcd, Scheduler, Controllers and kubelet](stage-07/lesson-28/README.md)
 - **Stage 7, Lesson 29:** [Install kubectl and kind from Scratch and Create a Multi-Node Local Cluster](stage-07/lesson-29/README.md)
+- **Stage 7, Lesson 30:** [minikube, k3s and Docker Desktop Kubernetes: Comparing Local Clusters](stage-07/lesson-30/README.md)

@@ -1383,3 +1383,15 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `kind load docker-image catalog-api:2.9.0 --name dev-cluster && kubectl apply -f catalog-nodeport.yaml && curl -sf http://127.0.0.1:18089/health` | Loads a local Docker image into node `containerd`, deploys it, and verifies HTTP reachability through `extraPortMappings`. |
 | `kind export kubeconfig --name dev-cluster` | Restores the active kubeconfig context when `kubectl` falls back to `localhost:8080`. |
 | `kind delete cluster --name dev-cluster && kind create cluster --config kind-config.yaml --wait 120s` | Cleanly tears down and recreates a fresh 3-node cluster from the Git-tracked config file. |
+
+## Lesson 30: minikube, k3s and Docker Desktop Kubernetes: Comparing Local Clusters (`stage-07/lesson-30/`)
+
+- `curl -fsSL -o minikube-linux-amd64 https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-linux-amd64 && echo "$(cat minikube-linux-amd64.sha256)  minikube-linux-amd64" | sha256sum -c -`: Downloads pinned minikube v1.39.0 and verifies its official SHA-256 digest before installing to `/usr/local/bin/minikube`.
+- `grep 'k3d-linux-amd64$' k3d-checksums.txt | sed 's|_dist/||' | sha256sum -c -`: Strips the release archive's `_dist/` path prefix so `sha256sum -c` verifies the downloaded `k3d-linux-amd64` v5.9.0 binary cleanly.
+- `minikube start --driver=docker --profile=mk-lab --cni=bridge --container-runtime=containerd --memory=2200mb --cpus=2`: Boots a named minikube Docker-driver profile on Kubernetes v1.37.0 with bridge CNI and containerd.
+- `minikube addons enable metrics-server -p mk-lab && minikube addons enable dashboard -p mk-lab && minikube dashboard --url -p mk-lab`: Enables built-in addons and launches the local dashboard proxy URL.
+- `minikube image load catalog-api:3.0.0 -p mk-lab && kubectl apply -f catalog-deployment.yaml && minikube service catalog-api --url -p mk-lab`: Loads the local image into minikube's containerd, deploys the 2-replica Catalog API, and prints its NodePort URL (`http://192.168.49.2:30080`).
+- `k3d cluster create k3s-lab --agents 1 --port "18090:80@loadbalancer" --k3s-arg "--flannel-backend=host-gw@server:*" --wait`: Creates a 2-node k3s cluster (1 server + 1 agent + nginx `serverlb`) with built-in Traefik ingress and `local-path` StorageClass.
+- `docker save catalog-api:3.0.0 -o /tmp/catalog-api-3.0.0.tar && k3d image import /tmp/catalog-api-3.0.0.tar -c k3s-lab`: Imports the local image archive into every k3d node's containerd runtime.
+- `docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.PIDs}}"`: Captures real CPU, RAM, and PID counts for apples-to-apples cluster comparison.
+- `minikube delete -p mk-lab && k3d cluster delete k3s-lab && kind delete cluster --name kind-bench`: Tears down every local cluster cleanly so zero containers remain.
