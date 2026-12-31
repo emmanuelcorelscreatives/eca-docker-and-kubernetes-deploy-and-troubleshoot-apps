@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      LOG_LEVEL: debug
+    labels:
+      override.source: compose.override.yaml

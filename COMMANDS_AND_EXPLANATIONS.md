@@ -1194,3 +1194,16 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 ```
 
 - Plain `docker compose down` removes containers and networks while preserving `catalog-stack_pg-data`. Add `-v` only when you intentionally want to wipe declared named volumes.
+
+---
+
+## Lesson 18: Compose Healthchecks, Dependencies, .env Files, Profiles and Overrides
+
+| Command | What It Does |
+|---|---|
+| `docker compose -f compose.yaml config` | Validates `compose.yaml` and shows resolved `.env` variable substitutions |
+| `docker compose -f compose.yaml up -d --build --wait` | Builds and starts the stack, waiting until `db` and `api` both pass healthchecks |
+| `docker compose -f compose.yaml --profile ops up -d` | Starts the optional `db-client` container defined under `profiles: ["ops"]` |
+| `docker compose config` | Automatically merges `compose.yaml` + `compose.override.yaml` for local dev |
+| `docker compose -f compose.yaml -f compose.prod.yaml up -d --wait` | Bypasses `compose.override.yaml` and applies explicit production overrides |
+| `docker compose -f compose.yaml --profile ops down -v` | Tears down all core and profiled containers, networks, and named volumes |

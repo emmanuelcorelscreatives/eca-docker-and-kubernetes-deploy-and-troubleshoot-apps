@@ -1,0 +1,13 @@
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: warn
+    labels:
+      override.source: compose.prod.yaml
+    deploy:
+      resources:
+        limits:
+          memory: 256M
