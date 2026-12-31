@@ -1339,3 +1339,19 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `cosign verify --key cosign.pub --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies the digest signature against `cosign.pub` before deployment. |
 | `docker compose -f compose.yaml up -d && curl -sf http://127.0.0.1:18086/health | jq .` | Runs the digest-pinned Catalog API + PostgreSQL 16 stack with `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, and resource limits, proving DB health. |
 | `docker exec catalog-api-l26 touch /app/probe.txt` | Verifies the read-only rootfs guardrail (`Read-only file system`, exit 1) while `/tmp` tmpfs remains writable. |
+
+---
+
+## Lesson 27: Why Kubernetes — From One Docker Host to a Self-Healing Cluster (`stage-07/lesson-27/`)
+
+| Command | What it does |
+| --- | --- |
+| `docker run -d --name catalog-single -p 127.0.0.1:18087:8080 catalog-api:2.7.0 && docker kill catalog-single` | Demonstrates that a killed container on a single Docker host stays `Exited (137)` with no rescheduling. |
+| `docker run -d --name catalog-restart --restart unless-stopped -p 127.0.0.1:18087:8080 catalog-api:2.7.0` | Shows how far Docker restart policies go on local process crashes (`RestartCount=1`) before hitting single-host limits. |
+| `echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c - && sha256sum -c kind-linux-amd64.sha256sum` | Verifies the pinned `kubectl v1.38.0` and `kind v0.33.0` binary checksums before running the cluster preview. |
+| `kind create cluster --name catalog-preview --wait 90s && kind load docker-image catalog-api:2.7.0 catalog-api:2.7.1 --name catalog-preview` | Creates a local Kubernetes cluster in Docker and loads both Catalog API image versions. |
+| `kubectl apply -f catalog-deployment.yaml && kubectl rollout status deployment/catalog-api` | Declares a 3-replica Deployment with readiness probes and a stable ClusterIP Service. |
+| `kubectl delete pod "$POD" --wait=false && kubectl get pods -l app=catalog-api -w` | Deletes a Pod live and watches the ReplicaSet reconciliation loop self-heal back to 3/3 Running in ~4 seconds. |
+| `kubectl scale deployment/catalog-api --replicas=5` | Scales the Deployment declaratively without manual port mapping or proxy edits. |
+| `kubectl set image deployment/catalog-api api=catalog-api:2.7.1 && kubectl rollout status deployment/catalog-api && kubectl rollout history deployment/catalog-api` | Performs a zero-downtime rolling update to `2.7.1` and inspects tracked revision history. |
+| `kubectl get deploy,rs,svc,pods -l app=catalog-api` | Displays the full declarative object graph (Deployment, ReplicaSets, Service, and Pods). |

@@ -81,3 +81,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 6, Lesson 21:** [Container Security: Non-Root Users, Capabilities, Read-Only Root and Isolation](stages/stage-06/lesson-21-container-security-runtime-hardening/README.md)
 - **Stage 6, Lesson 22:** [Registries: Tag, Push and Pull Images with Docker Hub and GHCR](stages/stage-06/lesson-22-registries-docker-hub-ghcr/README.md)
 - **Stage 6, Lesson 26 (Milestone 3):** [Milestone 3 — Ship a Hardened, Scanned, Signed and Digest-Pinned Catalog Image](stage-06/lesson-26/README.md)
+- **Stage 7, Lesson 27:** [Why Kubernetes: From One Docker Host to a Self-Healing Cluster](stage-07/lesson-27/README.md)
