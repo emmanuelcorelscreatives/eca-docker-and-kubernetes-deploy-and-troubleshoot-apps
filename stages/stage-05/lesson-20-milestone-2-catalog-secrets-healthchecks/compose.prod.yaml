@@ -1,0 +1,11 @@
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: warn
+    deploy:
+      resources:
+        limits:
+          memory: 256M

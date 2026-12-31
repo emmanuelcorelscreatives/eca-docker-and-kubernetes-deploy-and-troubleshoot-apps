@@ -1220,3 +1220,16 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `docker compose -f compose.yaml -f compose.dev.yaml up -d --wait` | Layers read-only bind-mounted `app.py` for local development |
 | `docker compose watch --no-up` | Watches `./app.py` and automatically runs `sync+restart` on save without bind mounts |
 | `docker compose down -v && docker compose ps -a` | Cleanly removes containers, networks, and volumes |
+
+---
+
+## Lesson 20: Milestone 2 — Run the Catalog + PostgreSQL Stack with Secrets and Healthchecks
+
+| Command | What It Does |
+|---|---|
+| `docker compose -f compose.yaml -f compose.prod.yaml config` | Validates merged production config with secrets, healthchecks, restart policies, and memory limits |
+| `docker compose -f compose.yaml -f compose.prod.yaml up -d --build --wait` | Builds and starts the hardened stack, waiting until both `db` and `api` report `healthy` |
+| `docker compose -f compose.yaml -f compose.prod.yaml logs --tail 5 api` | Diagnoses PostgreSQL authentication errors when `api` flips to `unhealthy` (HTTP `503`) |
+| `docker compose -f compose.yaml -f compose.prod.yaml restart api` | Reloads the restored `/run/secrets/db_password` file and returns `api` to `healthy` |
+| `docker compose -f compose.yaml -f compose.prod.yaml --profile ops up -d` | Launches the profiled `db-client` container for private SQL verification over `db-net` |
+| `docker compose -f compose.yaml -f compose.prod.yaml --profile ops down` | Tears down containers and networks while preserving `catalog-stack_pg-data` |
