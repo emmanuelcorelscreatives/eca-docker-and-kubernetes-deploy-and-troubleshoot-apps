@@ -1,0 +1,7 @@
+# Deliberately broken COPY path for Lesson 25 build troubleshooting
+FROM python:3.12-alpine
+WORKDIR /app
+COPY src/app.py /app/app.py
+USER 10001:10001
+EXPOSE 8080
+CMD ["python3", "app.py"]

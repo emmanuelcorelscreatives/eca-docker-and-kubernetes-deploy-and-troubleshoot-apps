@@ -1307,3 +1307,18 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `cosign verify --key cosign.pub --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies the cryptographic signature (exits `0` for approved digest, `10` for tampered/unsigned digest). |
 | `cosign attest --key cosign.key --predicate sbom-cyclonedx.json --type cyclonedx --use-signing-config=false --new-bundle-format=false --tlog-upload=false -y "$DIGEST"` | Wraps and signs Lesson 23's CycloneDX SBOM as an in-toto attestation bound to the image digest. |
 | `cosign verify-attestation --key cosign.pub --type cyclonedx --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies that the CycloneDX SBOM attestation is authentic and bound to the exact digest. |
+
+---
+
+## Lesson 25: Docker Troubleshooting — Build Failures, Exited Containers, Ports and Volumes (`stage-06/lesson-25/`)
+
+| Command | What it does |
+| --- | --- |
+| `docker build --progress=plain -f Dockerfile.bad-copy -t catalog-api:broken .` | Reveals full BuildKit step stderr to diagnose missing `COPY` context paths. |
+| `docker build --progress=plain --no-cache -f Dockerfile.fixed -t catalog-api:v25 .` | Rebuilds cleanly from scratch without stale cache layers. |
+| `docker ps -a && docker logs <name> && docker inspect --format 'ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}}' <name>` | Diagnoses exit codes `1`, `125`, `126`, `127`, and `137` (OOMKilled). |
+| `docker events --since 2m --until 0s --filter container=oom-demo` | Shows the exact `oom` and `die` container event timeline. |
+| `docker port <name> && ss -tlnp \| grep 18080` | Troubleshoots `127.0.0.1` container loopback traps and `port is already allocated` (`exit 125`) conflicts. |
+| `sudo chown 10001:10001 /tmp/l25-root-data` | Fixes non-root `USER 10001:10001` `Permission denied` errors on bind-mounted directories. |
+| `docker volume create catalog-data && docker volume ls` | Contrasts clean named volumes against random 64-hex anonymous volumes. |
+| `docker exec port-ok sh -c 'id && ps aux && ls -la /app' && docker system df && docker container prune -f` | Inspects a live running container and reclaims stopped-container disk space safely. |
