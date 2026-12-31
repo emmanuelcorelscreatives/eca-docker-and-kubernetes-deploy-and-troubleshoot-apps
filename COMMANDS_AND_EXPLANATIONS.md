@@ -1293,3 +1293,17 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 | `trivy image --format spdx-json --output sbom-spdx.json catalog-api:v2-fixed` | Generates an SPDX 2.3 SBOM (41 packages) for compliance and licensing audits. |
 | `docker buildx build --builder sbom-builder --sbom=true --provenance=mode=max -f Dockerfile.hardened -t localhost:5050/catalog-api:v2-attested --push .` | Pushes the hardened image with embedded Syft SBOM and SLSA provenance attestations inside the OCI Image Index. |
 | `docker buildx imagetools inspect localhost:5050/catalog-api:v2-attested --format '{{json .Provenance}}'` | Inspects the SLSA provenance attestation linked to the pushed image digest. |
+
+---
+
+## Lesson 24: Sign and Verify Container Images with Cosign and Sigstore (`stage-06/lesson-24/`)
+
+| Command | What it does |
+| --- | --- |
+| `grep " cosign-linux-amd64$" cosign_checksums.txt \| sha256sum -c -` | Verifies the SHA-256 checksum of the pinned Cosign v3.1.7 binary before installing. |
+| `cosign generate-key-pair` | Generates an encrypted ECDSA signing key pair (`cosign.key` kept secret in CI vault, `cosign.pub` distributed for verification). |
+| `DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5050/catalog-api:v2-fixed)` | Resolves the immutable SHA-256 digest so signing targets exact manifest bytes instead of a mutable tag. |
+| `cosign sign --key cosign.key --use-signing-config=false --new-bundle-format=false --tlog-upload=false -y "$DIGEST"` | Signs the approved image by immutable digest and pushes the `.sig` artifact to the local registry. |
+| `cosign verify --key cosign.pub --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies the cryptographic signature (exits `0` for approved digest, `10` for tampered/unsigned digest). |
+| `cosign attest --key cosign.key --predicate sbom-cyclonedx.json --type cyclonedx --use-signing-config=false --new-bundle-format=false --tlog-upload=false -y "$DIGEST"` | Wraps and signs Lesson 23's CycloneDX SBOM as an in-toto attestation bound to the image digest. |
+| `cosign verify-attestation --key cosign.pub --type cyclonedx --new-bundle-format=false --rekor-threshold=0 --private-infrastructure "$DIGEST"` | Verifies that the CycloneDX SBOM attestation is authentic and bound to the exact digest. |
