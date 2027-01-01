@@ -1,0 +1,288 @@
+Lesson 52 ground truth
+Captured: 2027-01-01 16:54:13 UTC
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== namespace, secret, headless service, statefulset =====
+
+$ kubectl apply -f namespace.yaml
+namespace/postgres-lab created
+[exit 0]
+
+$ kubectl apply -f postgres-secret.yaml
+secret/postgres-secret created
+[exit 0]
+
+$ kubectl get secret postgres-secret -n postgres-lab
+NAME              TYPE     DATA   AGE
+postgres-secret   Opaque   3      0s
+[exit 0]
+
+$ kubectl apply -f postgres-headless.yaml
+service/postgres created
+[exit 0]
+
+$ kubectl get svc postgres -n postgres-lab
+NAME       TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)    AGE
+postgres   ClusterIP   None         <none>        5432/TCP   0s
+[exit 0]
+
+$ kubectl apply -f postgres-sts.yaml
+statefulset.apps/postgres created
+[exit 0]
+
+$ kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+Waiting for 2 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+statefulset rolling update complete 2 pods at revision postgres-6d795d86c5...
+[exit 0]
+
+$ kubectl get sts\,pod\,pvc\,svc -n postgres-lab -o wide
+NAME                        READY   AGE   CONTAINERS   IMAGES
+statefulset.apps/postgres   2/2     17s   postgres     postgres:17
+
+NAME             READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+pod/postgres-0   1/1     Running   0          17s   10.244.0.196   fluency-control-plane   <none>           <none>
+pod/postgres-1   1/1     Running   0          8s    10.244.0.198   fluency-control-plane   <none>           <none>
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 17s   Filesystem
+persistentvolumeclaim/data-postgres-1   Bound    pvc-07c899e6-66bc-462a-8cf4-8d5ea0b1314f   1Gi        RWO            standard       <unset>                 8s    Filesystem
+
+NAME               TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+service/postgres   ClusterIP   None         <none>        5432/TCP   17s   app=postgres
+[exit 0]
+
+$ kubectl get sts postgres -n postgres-lab -o custom-columns=SERVICE:.spec.serviceName\,STRATEGY:.spec.updateStrategy.type\,CLAIM:.spec.volumeClaimTemplates\[0\].metadata.name
+SERVICE    STRATEGY        CLAIM
+postgres   RollingUpdate   data
+[exit 0]
+
+===== stable dns =====
+
+$ kubectl exec -n postgres-lab postgres-0 -- getent hosts postgres-0.postgres.postgres-lab.svc.cluster.local
+10.244.0.196    postgres-0.postgres.postgres-lab.svc.cluster.local postgres-0
+[exit 0]
+
+$ kubectl exec -n postgres-lab postgres-0 -- getent hosts postgres-1.postgres.postgres-lab.svc.cluster.local
+10.244.0.198    postgres-1.postgres.postgres-lab.svc.cluster.local
+[exit 0]
+
+===== write data and delete the pod =====
+
+$ kubectl exec -n postgres-lab postgres-0 -- psql -U catalog -d catalog -c CREATE\ TABLE\ orders\ \(id\ serial\ primary\ key\,\ note\ text\)\;\ INSERT\ INTO\ orders\ \(note\)\ VALUES\ \(\'catalog-orders-v1\'\)\;\ SELECT\ \*\ FROM\ orders\;
+CREATE TABLE
+INSERT 0 1
+ id |       note        
+----+-------------------
+  1 | catalog-orders-v1
+(1 row)
+
+[exit 0]
+
+$ kubectl delete pod postgres-0 -n postgres-lab --grace-period=1 --wait=true
+pod "postgres-0" deleted from postgres-lab namespace
+[exit 0]
+
+$ kubectl wait -n postgres-lab --for=condition=Ready pod/postgres-0 --timeout=120s
+pod/postgres-0 condition met
+[exit 0]
+
+$ kubectl get pod postgres-0 -n postgres-lab -o wide
+NAME         READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+postgres-0   1/1     Running   0          4s    10.244.0.199   fluency-control-plane   <none>           <none>
+[exit 0]
+
+$ kubectl get pvc data-postgres-0 -n postgres-lab
+NAME              STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+data-postgres-0   Bound    pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 22s
+[exit 0]
+
+$ kubectl exec -n postgres-lab postgres-0 -- psql -U catalog -d catalog -c SELECT\ \*\ FROM\ orders\;
+ id |       note        
+----+-------------------
+  1 | catalog-orders-v1
+(1 row)
+
+[exit 0]
+
+===== ordered scale up and scale down =====
+
+$ kubectl scale sts/postgres -n postgres-lab --replicas=3
+statefulset.apps/postgres scaled
+[exit 0]
+
+$ kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+Waiting for 1 pods to be ready...
+statefulset rolling update complete 3 pods at revision postgres-6d795d86c5...
+[exit 0]
+
+$ kubectl get pod\,pvc -n postgres-lab
+NAME             READY   STATUS    RESTARTS   AGE
+pod/postgres-0   1/1     Running   0          11s
+pod/postgres-1   1/1     Running   0          20s
+pod/postgres-2   1/1     Running   0          7s
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 29s
+persistentvolumeclaim/data-postgres-1   Bound    pvc-07c899e6-66bc-462a-8cf4-8d5ea0b1314f   1Gi        RWO            standard       <unset>                 20s
+persistentvolumeclaim/data-postgres-2   Bound    pvc-aa76e8dd-d49f-4751-9b05-928867630bb8   1Gi        RWO            standard       <unset>                 7s
+[exit 0]
+
+$ kubectl scale sts/postgres -n postgres-lab --replicas=1
+statefulset.apps/postgres scaled
+[exit 0]
+
+$ kubectl get pod\,pvc -n postgres-lab
+NAME             READY   STATUS    RESTARTS   AGE
+pod/postgres-0   1/1     Running   0          19s
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 37s
+persistentvolumeclaim/data-postgres-1   Bound    pvc-07c899e6-66bc-462a-8cf4-8d5ea0b1314f   1Gi        RWO            standard       <unset>                 28s
+persistentvolumeclaim/data-postgres-2   Bound    pvc-aa76e8dd-d49f-4751-9b05-928867630bb8   1Gi        RWO            standard       <unset>                 15s
+[exit 0]
+
+$ kubectl scale sts/postgres -n postgres-lab --replicas=2
+statefulset.apps/postgres scaled
+[exit 0]
+
+$ kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+Waiting for 1 pods to be ready...
+statefulset rolling update complete 2 pods at revision postgres-6d795d86c5...
+[exit 0]
+
+$ kubectl get pod\,pvc -n postgres-lab
+NAME             READY   STATUS    RESTARTS   AGE
+pod/postgres-0   1/1     Running   0          23s
+pod/postgres-1   1/1     Running   0          4s
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 41s
+persistentvolumeclaim/data-postgres-1   Bound    pvc-07c899e6-66bc-462a-8cf4-8d5ea0b1314f   1Gi        RWO            standard       <unset>                 32s
+persistentvolumeclaim/data-postgres-2   Bound    pvc-aa76e8dd-d49f-4751-9b05-928867630bb8   1Gi        RWO            standard       <unset>                 19s
+[exit 0]
+
+$ kubectl exec -n postgres-lab postgres-0 -- psql -U catalog -d catalog -c SELECT\ \*\ FROM\ orders\;
+ id |       note        
+----+-------------------
+  1 | catalog-orders-v1
+(1 row)
+
+[exit 0]
+
+===== wrong password =====
+
+$ kubectl exec -n postgres-lab postgres-1 -- env PGPASSWORD=wrong-pass psql -h postgres-0.postgres.postgres-lab.svc.cluster.local -U catalog -d catalog -c SELECT\ 1\;
+psql: error: connection to server at "postgres-0.postgres.postgres-lab.svc.cluster.local" (10.244.0.199), port 5432 failed: FATAL:  password authentication failed for user "catalog"
+command terminated with exit code 2
+[exit 2]
+
+$ kubectl exec -n postgres-lab postgres-1 -- env PGPASSWORD=catalog-pass psql -h postgres-0.postgres.postgres-lab.svc.cluster.local -U catalog -d catalog -c SELECT\ current_user\;
+ current_user 
+--------------
+ catalog
+(1 row)
+
+[exit 0]
+
+===== pending pvc missing storage class =====
+
+$ kubectl apply -f postgres-sts-bad-class.yaml
+statefulset.apps/postgres-missing created
+[exit 0]
+
+$ kubectl get sts\,pod\,pvc -n postgres-lab
+NAME                                READY   AGE
+statefulset.apps/postgres           2/2     47s
+statefulset.apps/postgres-missing   0/1     6s
+
+NAME                     READY   STATUS    RESTARTS   AGE
+pod/postgres-0           1/1     Running   0          29s
+pod/postgres-1           1/1     Running   0          10s
+pod/postgres-missing-0   0/1     Pending   0          6s
+
+NAME                                            STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0           Bound     pvc-327a00bd-19c6-47b4-aa30-e17b9283b3e5   1Gi        RWO            standard       <unset>                 47s
+persistentvolumeclaim/data-postgres-1           Bound     pvc-07c899e6-66bc-462a-8cf4-8d5ea0b1314f   1Gi        RWO            standard       <unset>                 38s
+persistentvolumeclaim/data-postgres-2           Bound     pvc-aa76e8dd-d49f-4751-9b05-928867630bb8   1Gi        RWO            standard       <unset>                 25s
+persistentvolumeclaim/data-postgres-missing-0   Pending                                                                        fast-missing   <unset>                 6s
+[exit 0]
+
+$ kubectl describe pvc data-postgres-missing-0 -n postgres-lab
+Name:          data-postgres-missing-0
+Namespace:     postgres-lab
+StorageClass:  fast-missing
+Status:        Pending
+Volume:        
+Labels:        app=postgres-missing
+Annotations:   <none>
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      
+Access Modes:  
+VolumeMode:    Filesystem
+Used By:       postgres-missing-0
+Events:
+  Type     Reason              Age   From                         Message
+  ----     ------              ----  ----                         -------
+  Warning  ProvisioningFailed  6s    persistentvolume-controller  storageclass.storage.k8s.io "fast-missing" not found
+[exit 0]
+
+$ kubectl describe pod postgres-missing-0 -n postgres-lab
+Name:             postgres-missing-0
+Namespace:        postgres-lab
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           app=postgres-missing
+                  apps.kubernetes.io/pod-index=0
+                  controller-revision-hash=postgres-missing-77db844cff
+                  statefulset.kubernetes.io/pod-name=postgres-missing-0
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Controlled By:    StatefulSet/postgres-missing
+Containers:
+  postgres:
+    Image:      postgres:17
+    Port:       <none>
+    Host Port:  <none>
+    Environment Variables from:
+      postgres-secret  Secret  Optional: false
+    Environment:       <none>
+    Mounts:
+      /var/lib/postgresql/data from data (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-xstng (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  data:
+    Type:       PersistentVolumeClaim (a reference to a PersistentVolumeClaim in the same namespace)
+    ClaimName:  data-postgres-missing-0
+    ReadOnly:   false
+  kube-api-access-xstng:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   BestEffort
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  6s    default-scheduler  0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found
+[exit 0]
+
+===== cleanup =====
+
+$ kubectl delete ns postgres-lab --wait=true
+namespace "postgres-lab" deleted
+[exit 0]
+
+$ kubectl get ns postgres-lab --ignore-not-found
+[exit 0]

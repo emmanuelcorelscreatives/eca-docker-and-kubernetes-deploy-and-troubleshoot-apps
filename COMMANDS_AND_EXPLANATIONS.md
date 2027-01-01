@@ -1850,3 +1850,123 @@ kubectl get storageclass
 ```
 
 Read the claim events before changing the Pod. A Pending claim can be waiting for a consumer, requesting an unsupported access mode, or naming a StorageClass that does not exist.
+
+## Lesson 52 StatefulSets with Persistent Storage and PostgreSQL
+
+Lesson 52 uses the fluency kind cluster and the default StorageClass `standard` (`rancher.io/local-path`). A StatefulSet gives each replica a stable name, a stable DNS name through a headless Service, and its own PersistentVolumeClaim from `volumeClaimTemplates`.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-52
+kubectl apply -f namespace.yaml
+kubectl apply -f postgres-secret.yaml
+kubectl get secret postgres-secret -n postgres-lab
+# postgres-secret   Opaque   3
+```
+
+`postgres-secret.yaml` stores `POSTGRES_USER=catalog`, `POSTGRES_PASSWORD=catalog-pass` and `POSTGRES_DB=catalog`. The StatefulSet loads those keys with `envFrom`, so the password is not written into the container spec.
+
+### Headless Service and stable Pod names
+
+`postgres-headless.yaml` sets `clusterIP: None`. A headless Service does not allocate a virtual IP. DNS returns the address of each selected Pod.
+
+```bash
+kubectl apply -f postgres-headless.yaml
+kubectl get svc postgres -n postgres-lab
+# postgres   ClusterIP   None   5432/TCP
+kubectl apply -f postgres-sts.yaml
+kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+# statefulset rolling update complete 2 pods
+kubectl get sts,pod,pvc,svc -n postgres-lab -o wide
+# postgres-0 and postgres-1 Running
+# data-postgres-0 and data-postgres-1 Bound, 1Gi, RWO, standard
+kubectl exec -n postgres-lab postgres-0 -- getent hosts postgres-0.postgres.postgres-lab.svc.cluster.local
+# 10.244.0.196    postgres-0.postgres.postgres-lab.svc.cluster.local
+kubectl exec -n postgres-lab postgres-0 -- getent hosts postgres-1.postgres.postgres-lab.svc.cluster.local
+# 10.244.0.198    postgres-1.postgres.postgres-lab.svc.cluster.local
+```
+
+The StatefulSet name plus the ordinal is the Pod name. `serviceName: postgres` ties those ordinals to the headless Service, so `postgres-0.postgres.postgres-lab.svc.cluster.local` stays the name of ordinal zero even when the Pod is recreated with a new IP.
+
+### Secret, readiness and volumeClaimTemplates
+
+```bash
+kubectl get sts postgres -n postgres-lab -o custom-columns=SERVICE:.spec.serviceName,STRATEGY:.spec.updateStrategy.type,CLAIM:.spec.volumeClaimTemplates[0].metadata.name
+# SERVICE    STRATEGY        CLAIM
+# postgres   RollingUpdate   data
+```
+
+`volumeClaimTemplates` names the claim template `data`. Kubernetes creates `data-postgres-0` for `postgres-0` and `data-postgres-1` for `postgres-1`. `PGDATA` is `/var/lib/postgresql/data/pgdata`, a subdirectory of the mounted volume, so the lost+found directory on the volume does not block initialization. The readiness probe runs `pg_isready -U catalog -d catalog`, so the Pod is Ready only after PostgreSQL accepts connections.
+
+### Data survives Pod deletion
+
+```bash
+kubectl exec -n postgres-lab postgres-0 -- psql -U catalog -d catalog -c "CREATE TABLE orders (id serial primary key, note text); INSERT INTO orders (note) VALUES ('catalog-orders-v1'); SELECT * FROM orders;"
+# catalog-orders-v1
+kubectl delete pod postgres-0 -n postgres-lab --grace-period=1 --wait=true
+kubectl wait -n postgres-lab --for=condition=Ready pod/postgres-0 --timeout=120s
+kubectl get pvc data-postgres-0 -n postgres-lab
+# data-postgres-0   Bound
+kubectl exec -n postgres-lab postgres-0 -- psql -U catalog -d catalog -c "SELECT * FROM orders;"
+# catalog-orders-v1
+```
+
+Deleting the Pod does not delete `data-postgres-0`. The replacement Pod is again named `postgres-0` and mounts the same claim, so the row is still there.
+
+### Ordered scaling and retained claims
+
+```bash
+kubectl scale sts/postgres -n postgres-lab --replicas=3
+kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+kubectl get pod,pvc -n postgres-lab
+# postgres-0, postgres-1, postgres-2 Running
+# data-postgres-0, data-postgres-1, data-postgres-2 Bound
+kubectl scale sts/postgres -n postgres-lab --replicas=1
+kubectl get pod,pvc -n postgres-lab
+# only postgres-0 Running
+# data-postgres-0, data-postgres-1 and data-postgres-2 stay Bound
+kubectl scale sts/postgres -n postgres-lab --replicas=2
+kubectl rollout status sts/postgres -n postgres-lab --timeout=180s
+kubectl get pod,pvc -n postgres-lab
+# postgres-0 and postgres-1 Running
+# the three claims stay Bound
+```
+
+StatefulSets create and delete Pods in ordinal order. Scaling down removes the highest ordinal first. The PersistentVolumeClaims are retained, so scaling back up reattaches `postgres-1` to `data-postgres-1`.
+
+### Update strategy
+
+```bash
+kubectl get sts postgres -n postgres-lab -o jsonpath='{.spec.updateStrategy}' && echo
+# {"type":"RollingUpdate"}
+```
+
+RollingUpdate updates StatefulSet Pods from the highest ordinal down to ordinal zero. The other built-in type is OnDelete, which waits until you delete a Pod before that Pod receives the new revision. This lesson records the strategy; it does not roll a new image.
+
+### Wrong password and a Pending claim
+
+A local connection inside the Pod can succeed even with a wrong password, because `pg_hba.conf` trusts local sockets and `127.0.0.1`. Connect over the stable DNS name so PostgreSQL enforces password authentication.
+
+```bash
+kubectl exec -n postgres-lab postgres-1 -- env PGPASSWORD=wrong-pass psql -h postgres-0.postgres.postgres-lab.svc.cluster.local -U catalog -d catalog -c "SELECT 1;"
+# FATAL: password authentication failed for user "catalog"
+kubectl exec -n postgres-lab postgres-1 -- env PGPASSWORD=catalog-pass psql -h postgres-0.postgres.postgres-lab.svc.cluster.local -U catalog -d catalog -c "SELECT current_user;"
+# catalog
+```
+
+```bash
+kubectl apply -f postgres-sts-bad-class.yaml
+kubectl get sts,pod,pvc -n postgres-lab
+# postgres-missing-0 Pending
+# data-postgres-missing-0 Pending, StorageClass fast-missing
+kubectl describe pvc data-postgres-missing-0 -n postgres-lab
+# ProvisioningFailed: storageclass.storage.k8s.io "fast-missing" not found
+kubectl describe pod postgres-missing-0 -n postgres-lab
+# FailedScheduling: pod has unbound immediate PersistentVolumeClaims
+```
+
+When a StatefulSet Pod stays Pending, read the claim events first. Here the claim names StorageClass `fast-missing`, which does not exist, so the volume is never provisioned and the Pod cannot be scheduled.
+
+```bash
+kubectl delete ns postgres-lab --wait=true
+```
