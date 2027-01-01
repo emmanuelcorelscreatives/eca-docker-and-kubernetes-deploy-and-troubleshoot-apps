@@ -1566,3 +1566,57 @@ A wget from catalog-client to the Service DNS name was reset, because the HTTPS 
 Renewal: catalog-tls was first issued at revision 1 with duration 24h and renewBefore 8h. Setting renewBefore to 23h59m moved renewalTime to one minute after issuance. cert-manager renewed the certificate, revision became 2, and CertificateRequest catalog-tls-2 was created. renewBefore was then restored to 8h.
 
 From the host, HTTP on node port 30669 returns 301, but location includes port 30669. Following that location fails because 30669 is the HTTP listener. The redirect from the ClusterIP does not add that port.
+
+## Lesson 49 Milestone 5: TLS Gateway with NetworkPolicies
+
+Lesson 49 runs the catalog, the TLS Gateway, and the NetworkPolicies on one kind cluster, `policy`. Fluency's kindnet did not enforce NetworkPolicy on this host. Cilium v1.20.6 native routing enforces it and does not need VXLAN or Geneve, which this kernel lacks. Gateway API v1.7.1, Envoy Gateway v1.10.1, and cert-manager v1.22.0 are installed on the same policy cluster.
+
+```bash
+export KUBECONFIG=/tmp/l47-kubeconfig
+kubectl -n kube-system get ds cilium
+kubectl -n kube-system get cm cilium-config -o jsonpath='{.data.routing-mode}'; echo
+# native
+kubectl -n kube-system get cm kube-proxy -o jsonpath='{.data.config\.conf}' | grep -E '^mode:'
+# mode: nftables
+```
+
+On this host, kube-proxy uses nftables because iptables mode failed: the kernel lacks the statistic match. Catalog Pods listen on TCP 8080. The Services `catalog-api` and `catalog-canary` expose port 80 and forward to 8080.
+
+The Gateway `catalog-gateway` has an HTTPS listener on port 443 for `catalog.example.com`. It terminates TLS with the `catalog-tls` Secret issued by cert-manager. `catalog-routing` attaches to the HTTPS listener and splits requests 80/20 between `catalog-api` and `catalog-canary`. `catalog-http-redirect` attaches to the HTTP listener and returns 301 to HTTPS.
+
+```bash
+kubectl apply -f stage-09/lesson-49/default-deny.yaml
+kubectl apply -f stage-09/lesson-49/allow-dns.yaml
+kubectl apply -f stage-09/lesson-49/allow-gateway.yaml
+kubectl get networkpolicy -n routing-lab
+```
+
+- `default-deny.yaml`: the empty `podSelector` selects every Pod in `routing-lab`. `policyTypes` includes Ingress and Egress, and no rules allow traffic.
+- `allow-dns.yaml`: permits egress from every Pod in `routing-lab` to kube-system Pods labeled `k8s-app=kube-dns`, on UDP and TCP 53.
+- `allow-gateway.yaml`: selects `catalog-api` and `catalog-canary`. The single `from` item combines the namespace `envoy-gateway-system` with Pods labeled `app.kubernetes.io/component=proxy`, so both must match. Only TCP 8080 is allowed. The proxy is outside `routing-lab`, so that namespace's egress deny does not apply to the proxy.
+
+The recorded lab used proxy ClusterIP 10.96.109.213 and catalog Pod IP 192.168.0.102. The commands below read the current addresses.
+
+```bash
+GW=$(kubectl -n envoy-gateway-system get svc -o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.spec.clusterIP}{end}')
+POD=$(kubectl -n routing-lab get pod -l app=catalog-api -o jsonpath='{.items[0].metadata.name}')
+POD_IP=$(kubectl -n routing-lab get pod "$POD" -o jsonpath='{.status.podIP}')
+kubectl get secret catalog-tls -n routing-lab -o jsonpath='{.data.ca\.crt}' | base64 -d > /tmp/catalog-ca.crt
+docker cp /tmp/catalog-ca.crt policy-control-plane:/catalog-ca.crt
+
+docker exec policy-control-plane curl -sS -D - --cacert /catalog-ca.crt   --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# HTTP/2 200
+
+kubectl exec -n routing-lab untrusted -- nslookup catalog-api.routing-lab.svc.cluster.local
+# resolves catalog-api
+kubectl exec -n routing-lab untrusted -- wget -T 4 -O - http://catalog-api/
+# download timed out
+kubectl exec -n routing-lab untrusted -- wget -T 4 -O - http://$POD_IP:8080/
+# download timed out
+
+docker exec policy-control-plane curl -sS -D - -o /dev/null   --resolve catalog.example.com:80:$GW http://catalog.example.com/
+# HTTP/1.1 301 Moved Permanently
+# location: https://catalog.example.com/
+docker exec policy-control-plane curl -sS -L -D - --cacert /catalog-ca.crt   --resolve catalog.example.com:80:$GW --resolve catalog.example.com:443:$GW http://catalog.example.com/
+# 301, then HTTP/2 200
+```
