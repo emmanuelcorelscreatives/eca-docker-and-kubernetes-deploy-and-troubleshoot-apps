@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-probes
+  namespace: pods-lab
+  labels:
+    app: catalog-probes
+spec:
+  terminationGracePeriodSeconds: 30
+  containers:
+    - name: catalog-api
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+      startupProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 2
+        failureThreshold: 15
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 5
+        failureThreshold: 3
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 10
+        failureThreshold: 3
+      lifecycle:
+        preStop:
+          exec:
+            command: ["sleep", "5"]
