@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-scale
+  namespace: scale-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-scale
+  template:
+    metadata:
+      labels:
+        app: catalog-scale
+    spec:
+      containers:
+        - name: app
+          image: catalog-api:3.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "3600"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi

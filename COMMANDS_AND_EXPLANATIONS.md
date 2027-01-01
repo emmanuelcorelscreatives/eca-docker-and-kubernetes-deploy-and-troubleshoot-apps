@@ -2240,3 +2240,101 @@ kubectl get pod -n sched-lab -l app=spread-zone -o wide
 ```bash
 kubectl delete ns sched-lab --wait=true
 ```
+
+
+## Lesson 56 Workload Scaling: Horizontal Pod Autoscaler and Pod Disruption Budgets
+
+Lesson 56 uses the fluency kind cluster and `/tmp/l31-kubeconfig`. The Horizontal Pod Autoscaler needs CPU metrics from metrics-server. Utilization is a percentage of the container CPU request, not of the node.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-56
+kubectl apply -f metrics-server-components.yaml
+kubectl get deployment metrics-server -n kube-system
+# metrics-server   1/1
+kubectl top nodes
+kubectl apply -f namespace.yaml
+```
+
+### Read the Deployment and the autoscaler
+
+```bash
+kubectl apply -f deploy-hpa.yaml
+kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=90s
+kubectl apply -f hpa.yaml
+kubectl get hpa catalog-scale -n scale-lab
+# catalog-scale   Deployment/catalog-scale   cpu: 0%/50%   1   4   1
+kubectl get deployment catalog-scale -n scale-lab
+# catalog-scale   1/1
+kubectl top pod -n scale-lab
+kubectl describe hpa catalog-scale -n scale-lab
+```
+
+`hpa.yaml` targets Deployment `catalog-scale`, with `minReplicas: 1`, `maxReplicas: 4`, and `averageUtilization: 50`. `scaleDown.stabilizationWindowSeconds: 30` delays a scale-down so a brief dip does not remove replicas immediately. While the Deployment is idle, the calculated size is below the minimum, so describe reports `ScalingLimited` with reason `TooFewReplicas`.
+
+### CPU load scales the Deployment up
+
+```bash
+kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","while true; do :; done"]}]'
+kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s
+kubectl get hpa catalog-scale -n scale-lab
+# cpu: 501%/50%   replicas 4
+kubectl get deployment catalog-scale -n scale-lab
+# catalog-scale   4/4
+kubectl get pods -n scale-lab -l app=catalog-scale -o wide
+kubectl top pod -n scale-lab -l app=catalog-scale
+# about 501m
+kubectl describe hpa catalog-scale -n scale-lab
+# SuccessfulRescale  New size: 4; reason: cpu resource utilization (percentage of request) above target
+```
+
+The busy loop drives CPU toward the 500m limit. The request is 100m, so 501m is about 501 percent of the request. 501 divided by the 50 percent target is about 10, but `maxReplicas: 4` caps the Deployment at 4. Describe then reports `ScalingLimited` with reason `TooManyReplicas`.
+
+### Removing load scales the Deployment down
+
+```bash
+kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sleep","3600"]}]'
+kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s
+kubectl get hpa catalog-scale -n scale-lab
+# cpu: 0%/50%
+kubectl get deployment catalog-scale -n scale-lab
+# catalog-scale   1/1
+kubectl top pod -n scale-lab -l app=catalog-scale
+```
+
+The sleep command removes the CPU load. The HPA waits for the 30 second scale-down stabilization window, then returns `catalog-scale` to 1 replica.
+
+### A disruption budget allows one eviction
+
+```bash
+kubectl apply -f deploy-pdb.yaml
+kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s
+kubectl apply -f pdb.yaml
+kubectl get pdb catalog-pdb -n scale-lab
+# minAvailable 2, allowed disruptions 1
+kubectl get pods -n scale-lab -l app=catalog-pdb -o wide
+sed "s/REPLACE/<pod-name>/" eviction.json > eviction-allowed.json
+kubectl create --raw /api/v1/namespaces/scale-lab/pods/<pod-name>/eviction -f eviction-allowed.json
+# {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+```
+
+`deploy-pdb.yaml` runs 3 replicas. `minAvailable: 2` means one Pod can be voluntarily disrupted and two remain available. The eviction subresource is what `kubectl drain` uses, so this is the same check a drain performs.
+
+### The budget blocks the next eviction
+
+```bash
+kubectl scale deployment/catalog-pdb -n scale-lab --replicas=2
+kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s
+kubectl get pdb catalog-pdb -n scale-lab
+# allowed disruptions 0
+sed "s/REPLACE/<pod-name>/" eviction.json > eviction-blocked.json
+kubectl create --raw /api/v1/namespaces/scale-lab/pods/<pod-name>/eviction -f eviction-blocked.json
+# Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
+kubectl describe pdb catalog-pdb -n scale-lab
+```
+
+With 2 available Pods and `minAvailable: 2`, allowed disruptions is 0. The eviction is rejected. A Pod Disruption Budget limits voluntary disruptions such as drains and the eviction API. It does not stop a node crash or another involuntary failure.
+
+```bash
+kubectl delete ns scale-lab --wait=true
+```

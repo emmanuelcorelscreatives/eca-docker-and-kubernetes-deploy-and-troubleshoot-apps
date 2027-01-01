@@ -1,0 +1,530 @@
+Lesson 56 ground truth
+Captured: 2027-01-01 20:52:02 UTC
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig, node fluency-control-plane, Kubernetes v1.37.0
+
+===== kind get clusters =====
+
+$ kind get clusters
+fluency
+policy
+[exit 0]
+
+===== kubectl get nodes =====
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES           AGE   VERSION
+fluency-control-plane   Ready    control-plane   26h   v1.37.0
+[exit 0]
+
+===== kubectl get deployment metrics-server -n kube-system =====
+
+$ kubectl get deployment metrics-server -n kube-system
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   1/1     1            1           12m
+[exit 0]
+
+===== kubectl get deployment metrics-server -n kube-system -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}{.spec.template.spec.containers[0].args}{"\n"}' =====
+
+$ kubectl get deployment metrics-server -n kube-system -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}{.spec.template.spec.containers[0].args}{"\n"}'
+registry.k8s.io/metrics-server/metrics-server:v0.9.2
+["--cert-dir=/tmp","--secure-port=10250","--kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname","--kubelet-use-node-status-port","--metric-resolution=15s","--kubelet-insecure-tls"]
+[exit 0]
+
+===== kubectl top nodes =====
+
+$ kubectl top nodes
+NAME                    CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+fluency-control-plane   276m         3%       2235Mi          13%         
+[exit 0]
+
+===== cat namespace.yaml =====
+
+$ cat namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: scale-lab
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/scale-lab created
+[exit 0]
+
+===== nl -ba deploy-hpa.yaml =====
+
+$ nl -ba deploy-hpa.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-scale
+     5	  namespace: scale-lab
+     6	spec:
+     7	  replicas: 1
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-scale
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-scale
+    15	    spec:
+    16	      containers:
+    17	        - name: app
+    18	          image: catalog-api:3.2.0
+    19	          imagePullPolicy: IfNotPresent
+    20	          command: ["sleep", "3600"]
+    21	          resources:
+    22	            requests:
+    23	              cpu: 100m
+    24	              memory: 64Mi
+    25	            limits:
+    26	              cpu: 500m
+    27	              memory: 128Mi
+[exit 0]
+
+===== kubectl apply -f deploy-hpa.yaml =====
+
+$ kubectl apply -f deploy-hpa.yaml
+deployment.apps/catalog-scale created
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=90s
+Waiting for deployment "catalog-scale" rollout to finish: 0 of 1 updated replicas are available...
+deployment "catalog-scale" successfully rolled out
+[exit 0]
+
+===== nl -ba hpa.yaml =====
+
+$ nl -ba hpa.yaml
+     1	apiVersion: autoscaling/v2
+     2	kind: HorizontalPodAutoscaler
+     3	metadata:
+     4	  name: catalog-scale
+     5	  namespace: scale-lab
+     6	spec:
+     7	  scaleTargetRef:
+     8	    apiVersion: apps/v1
+     9	    kind: Deployment
+    10	    name: catalog-scale
+    11	  minReplicas: 1
+    12	  maxReplicas: 4
+    13	  metrics:
+    14	    - type: Resource
+    15	      resource:
+    16	        name: cpu
+    17	        target:
+    18	          type: Utilization
+    19	          averageUtilization: 50
+    20	  behavior:
+    21	    scaleDown:
+    22	      stabilizationWindowSeconds: 30
+[exit 0]
+
+===== kubectl apply -f hpa.yaml =====
+
+$ kubectl apply -f hpa.yaml
+horizontalpodautoscaler.autoscaling/catalog-scale created
+[exit 0]
+
+===== kubectl get hpa catalog-scale -n scale-lab =====
+
+$ kubectl get hpa catalog-scale -n scale-lab
+NAME            REFERENCE                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+catalog-scale   Deployment/catalog-scale   cpu: 0%/50%   1         4         1          40s
+[exit 0]
+
+===== kubectl get deployment catalog-scale -n scale-lab =====
+
+$ kubectl get deployment catalog-scale -n scale-lab
+NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-scale   1/1     1            1           41s
+[exit 0]
+
+===== kubectl top pod -n scale-lab =====
+
+$ kubectl top pod -n scale-lab
+NAME                             CPU(cores)   MEMORY(bytes)   
+catalog-scale-84c45c68cb-pjd8b   0m           0Mi             
+[exit 0]
+
+===== kubectl describe hpa catalog-scale -n scale-lab =====
+
+$ kubectl describe hpa catalog-scale -n scale-lab
+Name:                                                  catalog-scale
+Namespace:                                             scale-lab
+Labels:                                                <none>
+Annotations:                                           <none>
+CreationTimestamp:                                     Fri, 01 Jan 2027 20:52:46 +0000
+Reference:                                             Deployment/catalog-scale
+Metrics:                                               ( current / target )
+  resource cpu on pods  (as a percentage of request):  0% (0) / 50%
+Min replicas:                                          1
+Max replicas:                                          4
+Behavior:
+  Scale Up:
+    Stabilization Window: 0 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods     Value: 4    Period: 15 seconds
+      - Type: Percent  Value: 100  Period: 15 seconds
+  Scale Down:
+    Stabilization Window: 30 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Percent  Value: 100  Period: 15 seconds
+Deployment pods:       1 current / 1 desired
+Conditions:
+  Type            Status  Reason            Message
+  ----            ------  ------            -------
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  True    TooFewReplicas    the desired replica count is less than the minimum replica count
+Events:
+  Type     Reason                        Age                From                       Message
+  ----     ------                        ----               ----                       -------
+  Warning  FailedGetResourceMetric       35s (x2 over 41s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedComputeMetricsReplicas  35s (x2 over 41s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedGetResourceMetric       20s                horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  20s                horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+[exit 0]
+
+===== kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","while true; do :; done"]}]' =====
+
+$ kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sh","-c","while true; do :; done"]}]'
+deployment.apps/catalog-scale patched
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s =====
+
+$ kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s
+Waiting for deployment "catalog-scale" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-scale" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog-scale" successfully rolled out
+[exit 0]
+
+===== kubectl get hpa catalog-scale -n scale-lab =====
+
+$ kubectl get hpa catalog-scale -n scale-lab
+NAME            REFERENCE                  TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+catalog-scale   Deployment/catalog-scale   cpu: 501%/50%   1         4         4          82s
+[exit 0]
+
+===== kubectl get deployment catalog-scale -n scale-lab =====
+
+$ kubectl get deployment catalog-scale -n scale-lab
+NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-scale   4/4     4            4           83s
+[exit 0]
+
+===== kubectl get pods -n scale-lab -l app=catalog-scale -o wide =====
+
+$ kubectl get pods -n scale-lab -l app=catalog-scale -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+catalog-scale-765bd75967-67476   1/1     Running   0          41s   10.244.0.102   fluency-control-plane   <none>           <none>
+catalog-scale-765bd75967-75hq6   1/1     Running   0          16s   10.244.0.103   fluency-control-plane   <none>           <none>
+catalog-scale-765bd75967-kkxcl   1/1     Running   0          16s   10.244.0.105   fluency-control-plane   <none>           <none>
+catalog-scale-765bd75967-sv2hx   1/1     Running   0          16s   10.244.0.104   fluency-control-plane   <none>           <none>
+[exit 0]
+
+===== kubectl top pod -n scale-lab -l app=catalog-scale =====
+
+$ kubectl top pod -n scale-lab -l app=catalog-scale
+NAME                             CPU(cores)   MEMORY(bytes)   
+catalog-scale-765bd75967-67476   501m         0Mi             
+[exit 0]
+
+===== kubectl describe hpa catalog-scale -n scale-lab =====
+
+$ kubectl describe hpa catalog-scale -n scale-lab
+Name:                                                  catalog-scale
+Namespace:                                             scale-lab
+Labels:                                                <none>
+Annotations:                                           <none>
+CreationTimestamp:                                     Fri, 01 Jan 2027 20:52:46 +0000
+Reference:                                             Deployment/catalog-scale
+Metrics:                                               ( current / target )
+  resource cpu on pods  (as a percentage of request):  501% (501m) / 50%
+Min replicas:                                          1
+Max replicas:                                          4
+Behavior:
+  Scale Up:
+    Stabilization Window: 0 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Pods     Value: 4    Period: 15 seconds
+      - Type: Percent  Value: 100  Period: 15 seconds
+  Scale Down:
+    Stabilization Window: 30 seconds
+    Select Policy: Max
+    Policies:
+      - Type: Percent  Value: 100  Period: 15 seconds
+Deployment pods:       4 current / 4 desired
+Conditions:
+  Type            Status  Reason            Message
+  ----            ------  ------            -------
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  True    TooManyReplicas   the desired replica count is more than the maximum replica count
+  ScaledToZero    False   NotScaledToZero   the HPA controller did not scale the workload to zero
+Events:
+  Type     Reason                        Age                From                       Message
+  ----     ------                        ----               ----                       -------
+  Warning  FailedGetResourceMetric       76s (x2 over 82s)  horizontal-pod-autoscaler  failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedComputeMetricsReplicas  76s (x2 over 82s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: unable to get metrics for resource cpu: no metrics returned from resource metrics API
+  Warning  FailedGetResourceMetric       31s (x2 over 61s)  horizontal-pod-autoscaler  failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Warning  FailedComputeMetricsReplicas  31s (x2 over 61s)  horizontal-pod-autoscaler  invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+  Normal   SuccessfulRescale             16s                horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+[exit 0]
+
+===== kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sleep","3600"]}]' =====
+
+$ kubectl patch deployment catalog-scale -n scale-lab --type=json -p '[{"op":"replace","path":"/spec/template/spec/containers/0/command","value":["sleep","3600"]}]'
+deployment.apps/catalog-scale patched
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s =====
+
+$ kubectl rollout status deployment/catalog-scale -n scale-lab --timeout=120s
+Waiting for deployment "catalog-scale" rollout to finish: 1 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 1 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 2 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 3 out of 4 new replicas have been updated...
+Waiting for deployment "catalog-scale" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-scale" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-scale" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog-scale" successfully rolled out
+[exit 0]
+
+===== kubectl get hpa catalog-scale -n scale-lab =====
+
+$ kubectl get hpa catalog-scale -n scale-lab
+NAME            REFERENCE                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+catalog-scale   Deployment/catalog-scale   cpu: 0%/50%   1         4         4          114s
+[exit 0]
+
+===== kubectl get deployment catalog-scale -n scale-lab =====
+
+$ kubectl get deployment catalog-scale -n scale-lab
+NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-scale   1/1     1            1           115s
+[exit 0]
+
+===== kubectl top pod -n scale-lab -l app=catalog-scale =====
+
+$ kubectl top pod -n scale-lab -l app=catalog-scale
+NAME                             CPU(cores)   MEMORY(bytes)   
+catalog-scale-84c45c68cb-q9v5c   2m           0Mi             
+catalog-scale-84c45c68cb-tbn59   0m           0Mi             
+catalog-scale-84c45c68cb-z2w6x   0m           0Mi             
+catalog-scale-84c45c68cb-zkpfd   2m           0Mi             
+[exit 0]
+
+===== nl -ba deploy-pdb.yaml =====
+
+$ nl -ba deploy-pdb.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-pdb
+     5	  namespace: scale-lab
+     6	spec:
+     7	  replicas: 3
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-pdb
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-pdb
+    15	    spec:
+    16	      containers:
+    17	        - name: app
+    18	          image: catalog-api:3.2.0
+    19	          imagePullPolicy: IfNotPresent
+    20	          command: ["sleep", "3600"]
+    21	          resources:
+    22	            requests:
+    23	              cpu: 50m
+    24	              memory: 32Mi
+[exit 0]
+
+===== kubectl apply -f deploy-pdb.yaml =====
+
+$ kubectl apply -f deploy-pdb.yaml
+deployment.apps/catalog-pdb created
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s
+Waiting for deployment "catalog-pdb" rollout to finish: 0 of 3 updated replicas are available...
+Waiting for deployment "catalog-pdb" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "catalog-pdb" rollout to finish: 2 of 3 updated replicas are available...
+deployment "catalog-pdb" successfully rolled out
+[exit 0]
+
+===== nl -ba pdb.yaml =====
+
+$ nl -ba pdb.yaml
+     1	apiVersion: policy/v1
+     2	kind: PodDisruptionBudget
+     3	metadata:
+     4	  name: catalog-pdb
+     5	  namespace: scale-lab
+     6	spec:
+     7	  minAvailable: 2
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-pdb
+[exit 0]
+
+===== kubectl apply -f pdb.yaml =====
+
+$ kubectl apply -f pdb.yaml
+poddisruptionbudget.policy/catalog-pdb created
+[exit 0]
+
+===== kubectl get pdb catalog-pdb -n scale-lab =====
+
+$ kubectl get pdb catalog-pdb -n scale-lab
+NAME          MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+catalog-pdb   2               N/A               1                     4s
+[exit 0]
+
+===== kubectl get pods -n scale-lab -l app=catalog-pdb -o wide =====
+
+$ kubectl get pods -n scale-lab -l app=catalog-pdb -o wide
+NAME                           READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+catalog-pdb-788869bbc5-jh2ft   1/1     Running   0          5s    10.244.0.111   fluency-control-plane   <none>           <none>
+catalog-pdb-788869bbc5-m5xw5   1/1     Running   0          5s    10.244.0.112   fluency-control-plane   <none>           <none>
+catalog-pdb-788869bbc5-x2g7x   1/1     Running   0          5s    10.244.0.110   fluency-control-plane   <none>           <none>
+[exit 0]
+
+===== nl -ba eviction.json =====
+
+$ nl -ba eviction.json
+     1	{
+     2	  "apiVersion": "policy/v1",
+     3	  "kind": "Eviction",
+     4	  "metadata": {
+     5	    "name": "REPLACE",
+     6	    "namespace": "scale-lab"
+     7	  }
+     8	}
+[exit 0]
+
+===== sed "s/REPLACE/catalog-pdb-788869bbc5-jh2ft/" eviction.json > eviction-allowed.json =====
+
+$ sed "s/REPLACE/catalog-pdb-788869bbc5-jh2ft/" eviction.json > eviction-allowed.json
+[exit 0]
+
+===== kubectl create --raw /api/v1/namespaces/scale-lab/pods/catalog-pdb-788869bbc5-jh2ft/eviction -f eviction-allowed.json =====
+
+$ kubectl create --raw /api/v1/namespaces/scale-lab/pods/catalog-pdb-788869bbc5-jh2ft/eviction -f eviction-allowed.json
+{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+[exit 0]
+
+===== kubectl get pdb catalog-pdb -n scale-lab =====
+
+$ kubectl get pdb catalog-pdb -n scale-lab
+NAME          MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+catalog-pdb   2               N/A               1                     10s
+[exit 0]
+
+===== kubectl get pods -n scale-lab -l app=catalog-pdb =====
+
+$ kubectl get pods -n scale-lab -l app=catalog-pdb
+NAME                           READY   STATUS        RESTARTS   AGE
+catalog-pdb-788869bbc5-jh2ft   1/1     Terminating   0          11s
+catalog-pdb-788869bbc5-m5xw5   1/1     Running       0          11s
+catalog-pdb-788869bbc5-vw8nf   1/1     Running       0          6s
+catalog-pdb-788869bbc5-x2g7x   1/1     Running       0          11s
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s
+deployment "catalog-pdb" successfully rolled out
+[exit 0]
+
+===== kubectl scale deployment/catalog-pdb -n scale-lab --replicas=2 =====
+
+$ kubectl scale deployment/catalog-pdb -n scale-lab --replicas=2
+deployment.apps/catalog-pdb scaled
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-pdb -n scale-lab --timeout=90s
+deployment "catalog-pdb" successfully rolled out
+[exit 0]
+
+===== kubectl get pdb catalog-pdb -n scale-lab =====
+
+$ kubectl get pdb catalog-pdb -n scale-lab
+NAME          MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+catalog-pdb   2               N/A               0                     14s
+[exit 0]
+
+===== kubectl get pods -n scale-lab -l app=catalog-pdb -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,STATUS:.status.phase,DELETING:.metadata.deletionTimestamp =====
+
+$ kubectl get pods -n scale-lab -l app=catalog-pdb -o custom-columns=NAME:.metadata.name,READY:.status.containerStatuses[0].ready,STATUS:.status.phase,DELETING:.metadata.deletionTimestamp
+NAME                           READY   STATUS    DELETING
+catalog-pdb-788869bbc5-jh2ft   true    Running   2027-01-01T20:55:15Z
+catalog-pdb-788869bbc5-m5xw5   true    Running   <none>
+catalog-pdb-788869bbc5-vw8nf   true    Running   2027-01-01T20:55:21Z
+catalog-pdb-788869bbc5-x2g7x   true    Running   <none>
+[exit 0]
+
+===== sed "s/REPLACE/catalog-pdb-788869bbc5-m5xw5/" eviction.json > eviction-blocked.json =====
+
+$ sed "s/REPLACE/catalog-pdb-788869bbc5-m5xw5/" eviction.json > eviction-blocked.json
+[exit 0]
+
+===== kubectl create --raw /api/v1/namespaces/scale-lab/pods/catalog-pdb-788869bbc5-m5xw5/eviction -f eviction-blocked.json =====
+
+$ kubectl create --raw /api/v1/namespaces/scale-lab/pods/catalog-pdb-788869bbc5-m5xw5/eviction -f eviction-blocked.json
+Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
+[exit 1]
+
+===== kubectl get pdb catalog-pdb -n scale-lab =====
+
+$ kubectl get pdb catalog-pdb -n scale-lab
+NAME          MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+catalog-pdb   2               N/A               0                     14s
+[exit 0]
+
+===== kubectl get pods -n scale-lab -l app=catalog-pdb =====
+
+$ kubectl get pods -n scale-lab -l app=catalog-pdb
+NAME                           READY   STATUS        RESTARTS   AGE
+catalog-pdb-788869bbc5-jh2ft   1/1     Terminating   0          15s
+catalog-pdb-788869bbc5-m5xw5   1/1     Running       0          15s
+catalog-pdb-788869bbc5-vw8nf   1/1     Terminating   0          10s
+catalog-pdb-788869bbc5-x2g7x   1/1     Running       0          15s
+[exit 0]
+
+===== kubectl describe pdb catalog-pdb -n scale-lab =====
+
+$ kubectl describe pdb catalog-pdb -n scale-lab
+Name:           catalog-pdb
+Namespace:      scale-lab
+Min available:  2
+Selector:       app=catalog-pdb
+Status:
+    Allowed disruptions:  0
+    Current:              2
+    Desired:              2
+    Total:                4
+Events:                   <none>
+[exit 0]
+
