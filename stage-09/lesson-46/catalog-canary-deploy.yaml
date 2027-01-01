@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-canary
+  namespace: routing-lab
+  labels:
+    app: catalog-canary
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-canary
+  template:
+    metadata:
+      labels:
+        app: catalog-canary
+    spec:
+      containers:
+        - name: catalog-api
+          image: catalog-api:3.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: 3.2.0
