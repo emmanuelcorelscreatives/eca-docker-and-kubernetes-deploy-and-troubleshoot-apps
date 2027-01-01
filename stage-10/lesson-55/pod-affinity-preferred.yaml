@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-affinity-preferred
+  namespace: sched-lab
+  labels:
+    app: catalog
+spec:
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 80
+          preference:
+            matchExpressions:
+              - key: disktype
+                operator: In
+                values: ["nvme"]
+  containers:
+    - name: app
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]

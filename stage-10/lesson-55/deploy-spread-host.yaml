@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread-host
+  namespace: sched-lab
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: spread-host
+  template:
+    metadata:
+      labels:
+        app: spread-host
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app: spread-host
+      containers:
+        - name: app
+          image: catalog-api:3.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "3600"]

@@ -1,0 +1,231 @@
+Lesson 55 ground truth
+Captured: 2027-01-01 19:23:40 UTC
+Cluster: sched55, kubeconfig /tmp/l55-kubeconfig, kind v1.37.0, 1 control plane + 2 workers
+
+===== dedicated multi-node cluster =====
+
+$ kind get clusters
+fluency
+policy
+sched55
+[exit 0]
+
+$ kubectl get nodes -o wide
+NAME                    STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+sched55-control-plane   Ready    control-plane   4m55s   v1.37.0   172.24.0.5    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.3.4
+sched55-worker          Ready    <none>          4m45s   v1.37.0   172.24.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.3.4
+sched55-worker2         Ready    <none>          4m45s   v1.37.0   172.24.0.6    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.3.4
+[exit 0]
+
+$ kubectl describe node sched55-control-plane | sed -n '/Taints:/,/Unschedulable:/p'
+Taints:             node-role.kubernetes.io/control-plane:NoSchedule
+Unschedulable:      false
+[exit 0]
+
+$ kubectl label node sched55-worker disktype=ssd topology.kubernetes.io/zone=zone-a --overwrite
+node/sched55-worker not labeled
+[exit 0]
+
+$ kubectl label node sched55-worker2 disktype=nvme topology.kubernetes.io/zone=zone-b --overwrite
+node/sched55-worker2 not labeled
+[exit 0]
+
+$ kubectl get nodes -L disktype,topology.kubernetes.io/zone
+NAME                    STATUS   ROLES           AGE     VERSION   DISKTYPE   ZONE
+sched55-control-plane   Ready    control-plane   4m56s   v1.37.0              
+sched55-worker          Ready    <none>          4m46s   v1.37.0   ssd        zone-a
+sched55-worker2         Ready    <none>          4m46s   v1.37.0   nvme       zone-b
+[exit 0]
+
+$ kubectl apply -f namespace.yaml
+namespace/sched-lab created
+[exit 0]
+
+===== node selectors =====
+
+$ kubectl apply -f pod-selector-ssd.yaml
+pod/catalog-selector-ssd created
+[exit 0]
+
+$ kubectl apply -f pod-selector-nvme.yaml
+pod/catalog-selector-nvme created
+[exit 0]
+
+$ kubectl apply -f pod-selector-miss.yaml
+pod/catalog-selector-miss created
+[exit 0]
+
+$ kubectl wait -n sched-lab --for=condition=Ready pod/catalog-selector-ssd pod/catalog-selector-nvme --timeout=90s
+pod/catalog-selector-ssd condition met
+pod/catalog-selector-nvme condition met
+[exit 0]
+
+$ kubectl get pod -n sched-lab -o wide
+NAME                    READY   STATUS    RESTARTS   AGE   IP            NODE              NOMINATED NODE   READINESS GATES
+catalog-selector-miss   0/1     Pending   0          2s    <none>        <none>            <none>           <none>
+catalog-selector-nvme   1/1     Running   0          2s    10.244.1.11   sched55-worker2   <none>           <none>
+catalog-selector-ssd    1/1     Running   0          2s    10.244.2.13   sched55-worker    <none>           <none>
+[exit 0]
+
+$ kubectl describe pod catalog-selector-miss -n sched-lab | sed -n '/Events:/,$p'
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  2s    default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 node(s) didn't match Pod's node affinity/selector. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.
+[exit 0]
+
+===== node affinity =====
+
+$ kubectl apply -f pod-affinity-required.yaml
+pod/catalog-affinity-required created
+[exit 0]
+
+$ kubectl apply -f pod-affinity-preferred.yaml
+pod/catalog-affinity-preferred created
+[exit 0]
+
+$ kubectl wait -n sched-lab --for=condition=Ready pod/catalog-affinity-required pod/catalog-affinity-preferred --timeout=90s
+pod/catalog-affinity-required condition met
+pod/catalog-affinity-preferred condition met
+[exit 0]
+
+$ kubectl get pod -n sched-lab -o wide
+NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE              NOMINATED NODE   READINESS GATES
+catalog-affinity-preferred   1/1     Running   0          0s    10.244.1.12   sched55-worker2   <none>           <none>
+catalog-affinity-required    1/1     Running   0          1s    10.244.2.14   sched55-worker    <none>           <none>
+catalog-selector-miss        0/1     Pending   0          3s    <none>        <none>            <none>           <none>
+catalog-selector-nvme        1/1     Running   0          3s    10.244.1.11   sched55-worker2   <none>           <none>
+catalog-selector-ssd         1/1     Running   0          3s    10.244.2.13   sched55-worker    <none>           <none>
+[exit 0]
+
+===== taints and tolerations =====
+
+$ kubectl taint node sched55-worker dedicated=catalog:NoSchedule --overwrite
+node/sched55-worker modified
+[exit 0]
+
+$ kubectl describe node sched55-worker | sed -n '/Taints:/,/Unschedulable:/p'
+Taints:             dedicated=catalog:NoSchedule
+Unschedulable:      false
+[exit 0]
+
+$ kubectl apply -f pod-no-toleration.yaml
+pod/catalog-no-toleration created
+[exit 0]
+
+$ kubectl get pod catalog-no-toleration -n sched-lab -o wide
+NAME                    READY   STATUS    RESTARTS   AGE   IP       NODE     NOMINATED NODE   READINESS GATES
+catalog-no-toleration   0/1     Pending   0          3s    <none>   <none>   <none>           <none>
+[exit 0]
+
+$ kubectl describe pod catalog-no-toleration -n sched-lab | sed -n '/Events:/,$p'
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  3s    default-scheduler  0/3 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 2 node(s) had untolerated taint(s). preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.
+[exit 0]
+
+$ kubectl apply -f pod-toleration.yaml
+pod/catalog-toleration created
+[exit 0]
+
+$ kubectl wait -n sched-lab --for=condition=Ready pod/catalog-toleration --timeout=90s
+pod/catalog-toleration condition met
+[exit 0]
+
+$ kubectl get pod catalog-toleration catalog-no-toleration -n sched-lab -o wide
+NAME                    READY   STATUS    RESTARTS   AGE   IP            NODE             NOMINATED NODE   READINESS GATES
+catalog-toleration      1/1     Running   0          1s    10.244.2.15   sched55-worker   <none>           <none>
+catalog-no-toleration   0/1     Pending   0          4s    <none>        <none>           <none>           <none>
+[exit 0]
+
+$ kubectl taint node sched55-worker dedicated=catalog:NoSchedule-
+node/sched55-worker untainted
+[exit 0]
+
+$ kubectl describe node sched55-worker | sed -n '/Taints:/,/Unschedulable:/p'
+Taints:             <none>
+Unschedulable:      false
+[exit 0]
+
+===== topology spread by hostname =====
+
+$ kubectl apply -f deploy-spread-host.yaml
+deployment.apps/spread-host created
+[exit 0]
+
+$ kubectl rollout status -n sched-lab deploy/spread-host --timeout=90s
+Waiting for deployment "spread-host" rollout to finish: 0 of 4 updated replicas are available...
+Waiting for deployment "spread-host" rollout to finish: 1 of 4 updated replicas are available...
+Waiting for deployment "spread-host" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "spread-host" rollout to finish: 3 of 4 updated replicas are available...
+deployment "spread-host" successfully rolled out
+[exit 0]
+
+$ kubectl get pod -n sched-lab -l app=spread-host -o wide
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE              NOMINATED NODE   READINESS GATES
+spread-host-776d97bf4b-bd79n   1/1     Running   0          1s    10.244.1.13   sched55-worker2   <none>           <none>
+spread-host-776d97bf4b-hk445   1/1     Running   0          1s    10.244.2.18   sched55-worker    <none>           <none>
+spread-host-776d97bf4b-rncqb   1/1     Running   0          1s    10.244.1.14   sched55-worker2   <none>           <none>
+spread-host-776d97bf4b-w7qw6   1/1     Running   0          1s    10.244.2.17   sched55-worker    <none>           <none>
+[exit 0]
+
+$ kubectl get pod -n sched-lab -l app=spread-host -o custom-columns=NAME:.metadata.name,NODE:.spec.nodeName
+NAME                           NODE
+spread-host-776d97bf4b-bd79n   sched55-worker2
+spread-host-776d97bf4b-hk445   sched55-worker
+spread-host-776d97bf4b-rncqb   sched55-worker2
+spread-host-776d97bf4b-w7qw6   sched55-worker
+[exit 0]
+
+===== topology spread by zone =====
+
+$ kubectl apply -f deploy-spread-zone.yaml
+deployment.apps/spread-zone created
+[exit 0]
+
+$ kubectl rollout status -n sched-lab deploy/spread-zone --timeout=90s
+Waiting for deployment "spread-zone" rollout to finish: 0 of 4 updated replicas are available...
+Waiting for deployment "spread-zone" rollout to finish: 1 of 4 updated replicas are available...
+Waiting for deployment "spread-zone" rollout to finish: 2 of 4 updated replicas are available...
+deployment "spread-zone" successfully rolled out
+[exit 0]
+
+$ kubectl get pod -n sched-lab -l app=spread-zone -o wide
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE              NOMINATED NODE   READINESS GATES
+spread-zone-759f46f8dd-796fl   1/1     Running   0          1s    10.244.1.15   sched55-worker2   <none>           <none>
+spread-zone-759f46f8dd-m9t9g   1/1     Running   0          1s    10.244.2.20   sched55-worker    <none>           <none>
+spread-zone-759f46f8dd-nq6t6   1/1     Running   0          1s    10.244.2.19   sched55-worker    <none>           <none>
+spread-zone-759f46f8dd-psnw5   1/1     Running   0          1s    10.244.1.16   sched55-worker2   <none>           <none>
+[exit 0]
+
+$ kubectl get nodes -L topology.kubernetes.io/zone
+NAME                    STATUS   ROLES           AGE     VERSION   ZONE
+sched55-control-plane   Ready    control-plane   5m5s    v1.37.0   
+sched55-worker          Ready    <none>          4m55s   v1.37.0   zone-a
+sched55-worker2         Ready    <none>          4m55s   v1.37.0   zone-b
+[exit 0]
+
+===== cleanup =====
+
+$ kubectl delete ns sched-lab --wait=true
+namespace "sched-lab" deleted
+[exit 0]
+
+$ kubectl label node sched55-worker disktype- topology.kubernetes.io/zone-
+node/sched55-worker unlabeled
+[exit 0]
+
+$ kubectl label node sched55-worker2 disktype- topology.kubernetes.io/zone-
+node/sched55-worker2 unlabeled
+[exit 0]
+
+$ kubectl get nodes -L disktype,topology.kubernetes.io/zone
+NAME                    STATUS   ROLES           AGE     VERSION   DISKTYPE   ZONE
+sched55-control-plane   Ready    control-plane   5m47s   v1.37.0              
+sched55-worker          Ready    <none>          5m37s   v1.37.0              
+sched55-worker2         Ready    <none>          5m37s   v1.37.0              
+[exit 0]
+
+$ kubectl get ns sched-lab --ignore-not-found
+[exit 0]

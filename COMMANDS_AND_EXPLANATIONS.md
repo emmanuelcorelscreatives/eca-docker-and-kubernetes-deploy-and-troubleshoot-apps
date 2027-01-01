@@ -2158,3 +2158,85 @@ The Pod count is a separate hard limit. A Pod can fit the CPU and memory budget 
 ```bash
 kubectl delete ns quota-lab --wait=true
 ```
+
+## Lesson 55 Scheduling: Node Selectors, Affinity, Taints, Tolerations and Topology Spread
+
+Lesson 55 uses a dedicated kind cluster named `sched55`, with one control plane and two workers. The fluency cluster has one node, so it cannot show topology spread dividing Pods across hostnames. `sched55` uses `/tmp/l55-kubeconfig` and does not change fluency.
+
+```bash
+kind create cluster --name sched55 --image kindest/node:v1.37.0 --config kind-sched55.yaml --kubeconfig /tmp/l55-kubeconfig
+kind load docker-image catalog-api:3.2.0 --name sched55
+export KUBECONFIG=/tmp/l55-kubeconfig
+cd stage-10/lesson-55
+kind get clusters
+kubectl get nodes -o wide
+```
+
+### Label the workers
+
+```bash
+kubectl label node sched55-worker disktype=ssd topology.kubernetes.io/zone=zone-a --overwrite
+kubectl label node sched55-worker2 disktype=nvme topology.kubernetes.io/zone=zone-b --overwrite
+kubectl get nodes -L disktype,topology.kubernetes.io/zone
+# sched55-worker    ssd    zone-a
+# sched55-worker2   nvme   zone-b
+kubectl apply -f namespace.yaml
+```
+
+A node selector and node affinity match these labels. The zone label is the topology domain for zone spread.
+
+### Node selectors
+
+```bash
+kubectl apply -f pod-selector-ssd.yaml
+kubectl apply -f pod-selector-nvme.yaml
+kubectl apply -f pod-selector-miss.yaml
+kubectl get pod -n sched-lab -o wide
+# catalog-selector-ssd    Running   sched55-worker
+# catalog-selector-nvme   Running   sched55-worker2
+# catalog-selector-miss   Pending   <none>
+```
+
+`nodeSelector` is an exact label match. `disktype: hdd` matches no node, so that Pod stays Pending. The event says nodes did not match the Pod's node affinity/selector.
+
+### Required and preferred node affinity
+
+```bash
+kubectl apply -f pod-affinity-required.yaml
+kubectl apply -f pod-affinity-preferred.yaml
+kubectl get pod -n sched-lab -o wide
+# catalog-affinity-required    Running   sched55-worker
+# catalog-affinity-preferred   Running   sched55-worker2
+```
+
+`requiredDuringSchedulingIgnoredDuringExecution` is mandatory. `preferredDuringSchedulingIgnoredDuringExecution` is a preference. The preferred Pod can still run if no node matches the preference.
+
+### Taints and tolerations
+
+```bash
+kubectl taint node sched55-worker dedicated=catalog:NoSchedule --overwrite
+kubectl apply -f pod-no-toleration.yaml
+# catalog-no-toleration   Pending
+kubectl apply -f pod-toleration.yaml
+# catalog-toleration      Running   sched55-worker
+kubectl taint node sched55-worker dedicated=catalog:NoSchedule-
+```
+
+A taint repels Pods that do not tolerate it. A toleration does not attract a Pod. It only allows the Pod onto a node that would otherwise repel it. Both of these Pods select `disktype=ssd`, so the only matching node is the tainted worker.
+
+### Topology spread
+
+```bash
+kubectl apply -f deploy-spread-host.yaml
+kubectl get pod -n sched-lab -l app=spread-host -o wide
+# two Pods on sched55-worker and two on sched55-worker2
+kubectl apply -f deploy-spread-zone.yaml
+kubectl get pod -n sched-lab -l app=spread-zone -o wide
+# two Pods on sched55-worker in zone-a and two on sched55-worker2 in zone-b
+```
+
+`maxSkew: 1` keeps the replica counts close across the topology key. `nodeTaintsPolicy: Honor` excludes the tainted control plane from the skew calculation, because these Pods do not tolerate that taint.
+
+```bash
+kubectl delete ns sched-lab --wait=true
+```

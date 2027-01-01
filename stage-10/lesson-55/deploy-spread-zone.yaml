@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spread-zone
+  namespace: sched-lab
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: spread-zone
+  template:
+    metadata:
+      labels:
+        app: spread-zone
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app: spread-zone
+      containers:
+        - name: app
+          image: catalog-api:3.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "3600"]
