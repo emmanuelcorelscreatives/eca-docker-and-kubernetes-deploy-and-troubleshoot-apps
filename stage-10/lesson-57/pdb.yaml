@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: catalog-nodes
+  namespace: nodes-lab
+spec:
+  maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: catalog-nodes

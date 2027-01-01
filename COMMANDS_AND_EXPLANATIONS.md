@@ -2338,3 +2338,96 @@ With 2 available Pods and `minAvailable: 2`, allowed disruptions is 0. The evict
 ```bash
 kubectl delete ns scale-lab --wait=true
 ```
+
+## Lesson 57 Node Autoscaling: Cluster Autoscaler Concepts and a Local Scale-Out Walkthrough
+
+Lesson 57 uses a dedicated kind cluster named `nodes57` and `/tmp/l57-kubeconfig`. Cluster Autoscaler needs a cloud provider, so the lab adds and removes a kind worker by hand and watches Pending Pods schedule. `create_lab.sh` creates one control plane and two workers, loads `catalog-api:3.2.0`, stops `nodes57-worker2`, and deletes its Node object.
+
+```bash
+export KUBECONFIG=/tmp/l57-kubeconfig
+cd stage-10/lesson-57
+bash create_lab.sh
+kind get clusters
+kubectl get nodes
+# nodes57-control-plane Ready control-plane
+# nodes57-worker Ready
+kubectl apply -f namespace.yaml
+```
+
+`kind get clusters` lists the clusters on the machine. After setup, `kubectl get nodes` shows only the control plane and the first worker. The control plane taint keeps ordinary application Pods off that node.
+
+### Read the workload and start one replica
+
+```bash
+nl -ba deploy-spread.yaml
+kubectl apply -f deploy-spread.yaml
+kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s
+kubectl get pods -n nodes-lab -o wide
+# catalog-nodes ... 1/1 Running ... nodes57-worker
+```
+
+`deploy-spread.yaml` is a Deployment named `catalog-nodes` with `replicas: 1`. The selector and the Pod template both use `app: catalog-nodes`. Under `affinity.podAntiAffinity`, `requiredDuringSchedulingIgnoredDuringExecution` with `topologyKey: kubernetes.io/hostname` prevents two Pods with that label from sharing a node. The container runs `sleep 3600`, requests `100m` CPU and `32Mi` memory. Cluster Autoscaler uses requests, because requests are the capacity reserved for the Pod.
+
+### A second replica stays Pending
+
+```bash
+kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=2
+kubectl get pods -n nodes-lab -o wide
+# one Running on nodes57-worker, one Pending
+kubectl describe pod <pending-pod> -n nodes-lab
+# PodScheduled False
+# FailedScheduling: 1 node(s) didn't match pod anti-affinity rules, 1 node(s) had untolerated taint(s)
+```
+
+The Deployment creates a second Pod, but no eligible node remains. Cluster Autoscaler watches unschedulable Pods, simulates adding a node to each node group, and asks the cloud provider to add a machine when that would let the Pod run. It also respects each node group's minimum and maximum size.
+
+### Bring a worker online for the Pending Pod
+
+```bash
+docker start nodes57-worker2
+kubectl wait --for=condition=Ready node/nodes57-worker2 --timeout=90s
+kubectl get nodes
+# control plane and both workers Ready
+kubectl get pods -n nodes-lab -o wide
+# one catalog-nodes Pod on nodes57-worker, one on nodes57-worker2
+```
+
+Starting the stopped worker stands in for a cloud provider creating a virtual machine. The kubelet registers the node again. The scheduler reconsiders the Pending Pod because the available capacity changed. The first Pod stays on the first worker, because Kubernetes does not move a Running Pod just because a new node appeared.
+
+### A disruption budget blocks the drain
+
+```bash
+nl -ba pdb.yaml
+kubectl apply -f pdb.yaml
+kubectl get pdb catalog-nodes -n nodes-lab
+# maxUnavailable 0, allowed disruptions 0
+kubectl drain nodes57-worker2 --ignore-daemonsets --timeout=10s
+# Cannot evict pod as it would violate the pod's disruption budget.
+kubectl get nodes
+# nodes57-worker2 Ready,SchedulingDisabled
+kubectl delete pdb catalog-nodes -n nodes-lab
+```
+
+`pdb.yaml` selects `catalog-nodes` and sets `maxUnavailable: 0`, so no voluntary eviction of those Pods is allowed. Drain cordons the node first, then requests evictions. The budget rejects the eviction, and the drain stops when its timeout expires. A budget that is too strict can prevent scale-down. Deleting the PDB removes that restriction. The second worker stays cordoned.
+
+### Drain and remove the unneeded worker
+
+```bash
+kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=1
+kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s
+kubectl get pods -n nodes-lab -o wide
+# the remaining replica is on nodes57-worker
+kubectl drain nodes57-worker2 --ignore-daemonsets --delete-emptydir-data --timeout=90s
+# node/nodes57-worker2 already cordoned
+# node/nodes57-worker2 drained
+docker stop nodes57-worker2
+kubectl delete node nodes57-worker2
+kubectl get nodes
+# control plane and nodes57-worker only
+kubectl apply -f pod-impossible.yaml
+kubectl get pods -n nodes-lab -o wide
+# catalog-gpu Pending
+kubectl describe pod catalog-gpu -n nodes-lab
+```
+
+Scaling back to 1 replica removes the Pod from the second worker. The drain then succeeds. Stopping the container stands in for terminating the machine, and deleting the Node object removes that capacity from the scheduler. Cluster Autoscaler uses the same order: cordon, evict, remove the machine, delete the node. `pod-impossible.yaml` requires `accelerator: nvidia`. The remaining worker does not have that label, and the control plane has its taint, so the Pod stays Pending. Adding another ordinary worker would not help.

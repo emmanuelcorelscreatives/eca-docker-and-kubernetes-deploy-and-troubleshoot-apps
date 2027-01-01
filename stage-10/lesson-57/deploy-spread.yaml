@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-nodes
+  namespace: nodes-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-nodes
+  template:
+    metadata:
+      labels:
+        app: catalog-nodes
+    spec:
+      terminationGracePeriodSeconds: 5
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: catalog-nodes
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: app
+          image: catalog-api:3.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "3600"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 32Mi

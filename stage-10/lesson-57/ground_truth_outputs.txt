@@ -1,0 +1,357 @@
+Lesson 57 ground truth
+Captured: 2027-01-01T23:13:05.526801+00:00
+Cluster: nodes57, kubeconfig /tmp/l57-kubeconfig
+
+===== kind get clusters =====
+
+$ kind get clusters
+fluency
+nodes57
+policy
+[exit 0]
+
+===== kubectl get nodes -o wide =====
+
+$ kubectl get nodes -o wide
+NAME                    STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+nodes57-control-plane   Ready    control-plane   28s   v1.37.0   172.24.0.5    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.3.4
+nodes57-worker          Ready    <none>          13s   v1.37.0   172.24.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.3.4
+[exit 0]
+
+===== nl -ba deploy-spread.yaml =====
+
+$ nl -ba deploy-spread.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-nodes
+     5	  namespace: nodes-lab
+     6	spec:
+     7	  replicas: 1
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-nodes
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-nodes
+    15	    spec:
+    16	      terminationGracePeriodSeconds: 5
+    17	      affinity:
+    18	        podAntiAffinity:
+    19	          requiredDuringSchedulingIgnoredDuringExecution:
+    20	            - labelSelector:
+    21	                matchLabels:
+    22	                  app: catalog-nodes
+    23	              topologyKey: kubernetes.io/hostname
+    24	      containers:
+    25	        - name: app
+    26	          image: catalog-api:3.2.0
+    27	          imagePullPolicy: IfNotPresent
+    28	          command: ["sleep", "3600"]
+    29	          resources:
+    30	            requests:
+    31	              cpu: 100m
+    32	              memory: 32Mi
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/nodes-lab created
+[exit 0]
+
+===== kubectl apply -f deploy-spread.yaml =====
+
+$ kubectl apply -f deploy-spread.yaml
+deployment.apps/catalog-nodes created
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s
+Waiting for deployment "catalog-nodes" rollout to finish: 0 of 1 updated replicas are available...
+deployment "catalog-nodes" successfully rolled out
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE             NOMINATED NODE   READINESS GATES
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          1s    10.244.2.2   nodes57-worker   <none>           <none>
+[exit 0]
+
+===== kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=2 =====
+
+$ kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=2
+deployment.apps/catalog-nodes scaled
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE             NOMINATED NODE   READINESS GATES
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          6s    10.244.2.2   nodes57-worker   <none>           <none>
+catalog-nodes-69fc8f57b7-xl7tf   0/1     Pending   0          5s    <none>       <none>           <none>           <none>
+[exit 0]
+
+===== kubectl describe pod catalog-nodes-69fc8f57b7-xl7tf -n nodes-lab =====
+
+$ kubectl describe pod catalog-nodes-69fc8f57b7-xl7tf -n nodes-lab
+Name:             catalog-nodes-69fc8f57b7-xl7tf
+Namespace:        nodes-lab
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           app=catalog-nodes
+                  pod-template-hash=69fc8f57b7
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Controlled By:    ReplicaSet/catalog-nodes-69fc8f57b7
+Containers:
+  app:
+    Image:      catalog-api:3.2.0
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      sleep
+      3600
+    Requests:
+      cpu:        100m
+      memory:     32Mi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-6cqgv (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  kube-api-access-6cqgv:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  5s    default-scheduler  0/2 nodes are available: 1 node(s) didn't match pod anti-affinity rules, 1 node(s) had untolerated taint(s). preemption: 0/2 nodes are available: 1 No preemption victims found for incoming pod, 1 Preemption is not helpful for scheduling.
+[exit 0]
+
+===== docker start nodes57-worker2 =====
+
+$ docker start nodes57-worker2
+nodes57-worker2
+[exit 0]
+
+===== for i in $(seq 1 60); do kubectl get node nodes57-worker2 >/dev/null 2>&1 && break; sleep 1; done; kubectl wait --for=condition=Ready node/nodes57-worker2 --timeout=90s =====
+
+$ for i in $(seq 1 60); do kubectl get node nodes57-worker2 >/dev/null 2>&1 && break; sleep 1; done; kubectl wait --for=condition=Ready node/nodes57-worker2 --timeout=90s
+node/nodes57-worker2 condition met
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s
+Waiting for deployment "catalog-nodes" rollout to finish: 1 of 2 updated replicas are available...
+deployment "catalog-nodes" successfully rolled out
+[exit 0]
+
+===== kubectl get nodes =====
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES           AGE   VERSION
+nodes57-control-plane   Ready    control-plane   48s   v1.37.0
+nodes57-worker          Ready    <none>          33s   v1.37.0
+nodes57-worker2         Ready    <none>          12s   v1.37.0
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          20s   10.244.2.2   nodes57-worker    <none>           <none>
+catalog-nodes-69fc8f57b7-xl7tf   1/1     Running   0          19s   10.244.3.2   nodes57-worker2   <none>           <none>
+[exit 0]
+
+===== nl -ba pdb.yaml =====
+
+$ nl -ba pdb.yaml
+     1	apiVersion: policy/v1
+     2	kind: PodDisruptionBudget
+     3	metadata:
+     4	  name: catalog-nodes
+     5	  namespace: nodes-lab
+     6	spec:
+     7	  maxUnavailable: 0
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-nodes
+[exit 0]
+
+===== kubectl apply -f pdb.yaml =====
+
+$ kubectl apply -f pdb.yaml
+poddisruptionbudget.policy/catalog-nodes created
+[exit 0]
+
+===== kubectl get pdb catalog-nodes -n nodes-lab =====
+
+$ kubectl get pdb catalog-nodes -n nodes-lab
+NAME            MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+catalog-nodes   N/A             0                 0                     3s
+[exit 0]
+
+===== kubectl drain nodes57-worker2 --ignore-daemonsets --timeout=10s =====
+
+$ kubectl drain nodes57-worker2 --ignore-daemonsets --timeout=10s
+node/nodes57-worker2 cordoned
+Warning: ignoring DaemonSet-managed Pods: kube-system/kindnet-k4w6z, kube-system/kube-proxy-qjhck
+evicting pod nodes-lab/catalog-nodes-69fc8f57b7-xl7tf
+error when evicting pods/"catalog-nodes-69fc8f57b7-xl7tf" -n "nodes-lab" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+evicting pod nodes-lab/catalog-nodes-69fc8f57b7-xl7tf
+error when evicting pods/"catalog-nodes-69fc8f57b7-xl7tf" -n "nodes-lab" (will retry after 5s): Cannot evict pod as it would violate the pod's disruption budget.
+evicting pod nodes-lab/catalog-nodes-69fc8f57b7-xl7tf
+There are pending pods in node "nodes57-worker2" when an error occurred: error when evicting pods/"catalog-nodes-69fc8f57b7-xl7tf" -n "nodes-lab": global timeout reached: 10s
+pod/catalog-nodes-69fc8f57b7-xl7tf
+error: unable to drain node "nodes57-worker2" due to error: error when evicting pods/"catalog-nodes-69fc8f57b7-xl7tf" -n "nodes-lab": global timeout reached: 10s, continuing command...
+There are pending nodes to be drained:
+ nodes57-worker2
+error when evicting pods/"catalog-nodes-69fc8f57b7-xl7tf" -n "nodes-lab": global timeout reached: 10s
+[exit 1]
+
+===== kubectl get nodes =====
+
+$ kubectl get nodes
+NAME                    STATUS                     ROLES           AGE   VERSION
+nodes57-control-plane   Ready                      control-plane   61s   v1.37.0
+nodes57-worker          Ready                      <none>          46s   v1.37.0
+nodes57-worker2         Ready,SchedulingDisabled   <none>          25s   v1.37.0
+[exit 0]
+
+===== kubectl delete pdb catalog-nodes -n nodes-lab =====
+
+$ kubectl delete pdb catalog-nodes -n nodes-lab
+poddisruptionbudget.policy "catalog-nodes" deleted from nodes-lab namespace
+[exit 0]
+
+===== kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=1 =====
+
+$ kubectl scale deployment/catalog-nodes -n nodes-lab --replicas=1
+deployment.apps/catalog-nodes scaled
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-nodes -n nodes-lab --timeout=90s
+deployment "catalog-nodes" successfully rolled out
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE             NOMINATED NODE   READINESS GATES
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          39s   10.244.2.2   nodes57-worker   <none>           <none>
+[exit 0]
+
+===== kubectl drain nodes57-worker2 --ignore-daemonsets --delete-emptydir-data --timeout=90s =====
+
+$ kubectl drain nodes57-worker2 --ignore-daemonsets --delete-emptydir-data --timeout=90s
+node/nodes57-worker2 already cordoned
+Warning: ignoring DaemonSet-managed Pods: kube-system/kindnet-k4w6z, kube-system/kube-proxy-qjhck
+node/nodes57-worker2 drained
+[exit 0]
+
+===== docker stop nodes57-worker2 =====
+
+$ docker stop nodes57-worker2
+nodes57-worker2
+[exit 0]
+
+===== kubectl delete node nodes57-worker2 =====
+
+$ kubectl delete node nodes57-worker2
+node "nodes57-worker2" deleted
+[exit 0]
+
+===== kubectl get nodes =====
+
+$ kubectl get nodes
+NAME                    STATUS   ROLES           AGE   VERSION
+nodes57-control-plane   Ready    control-plane   73s   v1.37.0
+nodes57-worker          Ready    <none>          58s   v1.37.0
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE             NOMINATED NODE   READINESS GATES
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          45s   10.244.2.2   nodes57-worker   <none>           <none>
+[exit 0]
+
+===== kubectl apply -f pod-impossible.yaml =====
+
+$ kubectl apply -f pod-impossible.yaml
+pod/catalog-gpu created
+[exit 0]
+
+===== kubectl get pods -n nodes-lab -o wide =====
+
+$ kubectl get pods -n nodes-lab -o wide
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE             NOMINATED NODE   READINESS GATES
+catalog-gpu                      0/1     Pending   0          3s    <none>       <none>           <none>           <none>
+catalog-nodes-69fc8f57b7-jxtx9   1/1     Running   0          48s   10.244.2.2   nodes57-worker   <none>           <none>
+[exit 0]
+
+===== kubectl describe pod catalog-gpu -n nodes-lab =====
+
+$ kubectl describe pod catalog-gpu -n nodes-lab
+Name:             catalog-gpu
+Namespace:        nodes-lab
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           <none>
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Containers:
+  app:
+    Image:      catalog-api:3.2.0
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      sleep
+      3600
+    Requests:
+      cpu:        100m
+      memory:     32Mi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-dszp7 (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  kube-api-access-dszp7:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              accelerator=nvidia
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  3s    default-scheduler  0/2 nodes are available: 1 node(s) didn't match Pod's node affinity/selector, 1 node(s) had untolerated taint(s). preemption: 0/2 nodes are available: 2 Preemption is not helpful for scheduling.
+[exit 0]
