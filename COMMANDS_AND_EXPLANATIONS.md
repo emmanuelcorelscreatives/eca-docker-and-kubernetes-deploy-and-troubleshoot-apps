@@ -1512,3 +1512,57 @@ Lesson 47 uses a separate kind cluster named policy because kindnet on fluency d
 kindnet accepted default deny, but the clients still reached catalog. kindnet logged failures reading /proc/net/netfilter/nfnetlink_queue. This kernel has BPF and nftables, but not CONFIG_IP_SET, CONFIG_VXLAN, CONFIG_GENEVE, or CONFIG_NETFILTER_XT_TARGET_CT. Calico v3.33.1 did not become ready because ipset returned Invalid argument.
 
 Create policy with stage-09/lesson-47/kind-policy.yaml (disableDefaultCNI: true, pod subnet 192.168.0.0/16) and install stage-09/lesson-47/cilium-v1.20.6.yaml. Cilium uses native routing on this single-node cluster, with iptables rule installation and the L7 proxy disabled. Leave the fluency cluster and the Lesson 46 Gateway setup unchanged. Details are in stage-09/lesson-47/SETUP_POLICY_CLUSTER.md.
+
+
+## Lesson 48 TLS with cert-manager
+
+Lesson 48 stays on the fluency cluster and the Lesson 46 Gateway catalog-gateway in routing-lab. Install the pinned cert-manager v1.22.0 manifest, then enable Gateway API support on the controller. That argument is not in the default manifest.
+
+```bash
+kubectl apply -f stage-09/lesson-48/cert-manager-v1.22.0.yaml
+kubectl -n cert-manager patch deploy cert-manager --type json \
+  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--enable-gateway-api"}]'
+kubectl get pods -n cert-manager
+```
+
+The selfsigned ClusterIssuer signs the CA Certificate catalog-ca. The ClusterIssuer catalog-ca then signs catalog-tls for catalog.example.com. cert-manager stores the result in Secret catalog-tls, type kubernetes.io/tls, with keys ca.crt, tls.crt, and tls.key.
+
+```bash
+kubectl apply -f stage-09/lesson-48/selfsigned-clusterissuer.yaml
+kubectl apply -f stage-09/lesson-48/ca-certificate.yaml
+kubectl apply -f stage-09/lesson-48/ca-clusterissuer.yaml
+kubectl apply -f stage-09/lesson-48/catalog-certificate.yaml
+kubectl get clusterissuer
+kubectl get certificate -A
+```
+
+Add the HTTPS listener with certificateRefs naming catalog-tls. Bind catalog-routing to the https listener, and bind catalog-http-redirect to the http listener. The redirect filter uses scheme https and status code 301.
+
+```bash
+kubectl apply -f stage-09/lesson-48/catalog-gateway-https.yaml
+kubectl apply -f stage-09/lesson-48/catalog-routing-https.yaml
+kubectl apply -f stage-09/lesson-48/catalog-http-redirect.yaml
+```
+
+The proxy Service ClusterIP is 10.96.233.136 and publishes node ports 30669 for HTTP and 32754 for HTTPS. catalog-client has no curl. Prove TLS with curl on the kind node:
+
+```bash
+kubectl get secret catalog-tls -n routing-lab -o jsonpath='{.data.ca\.crt}' | base64 -d > catalog-ca.crt
+docker cp catalog-ca.crt fluency-control-plane:/catalog-ca.crt
+docker exec fluency-control-plane curl -sS -D - --cacert /catalog-ca.crt \
+  --resolve catalog.example.com:443:10.96.233.136 https://catalog.example.com/
+# HTTP/2 200
+docker exec fluency-control-plane curl -sv --cacert /catalog-ca.crt \
+  --resolve catalog.example.com:443:10.96.233.136 https://catalog.example.com/ -o /dev/null
+# issuer CN=catalog-lab-ca, subjectAltName catalog.example.com, SSL certificate verify ok
+docker exec fluency-control-plane curl -sS -D - -o /dev/null \
+  --resolve catalog.example.com:80:10.96.233.136 http://catalog.example.com/
+# HTTP/1.1 301 Moved Permanently
+# location: https://catalog.example.com/
+```
+
+A wget from catalog-client to the Service DNS name was reset, because the HTTPS listener hostname is catalog.example.com. curl --resolve sends that server name.
+
+Renewal: catalog-tls was first issued at revision 1 with duration 24h and renewBefore 8h. Setting renewBefore to 23h59m moved renewalTime to one minute after issuance. cert-manager renewed the certificate, revision became 2, and CertificateRequest catalog-tls-2 was created. renewBefore was then restored to 8h.
+
+From the host, HTTP on node port 30669 returns 301, but location includes port 30669. Following that location fails because 30669 is the HTTP listener. The redirect from the ClusterIP does not add that port.
