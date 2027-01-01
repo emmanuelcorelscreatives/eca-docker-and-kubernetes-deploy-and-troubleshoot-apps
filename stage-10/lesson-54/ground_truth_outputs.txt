@@ -1,0 +1,133 @@
+Lesson 54 ground truth
+Captured: 2027-01-01 18:28:09 UTC
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== limitrange defaults =====
+
+$ kubectl apply -f namespace.yaml
+namespace/quota-lab created
+[exit 0]
+
+$ kubectl apply -f limitrange.yaml
+limitrange/catalog-limits created
+[exit 0]
+
+$ kubectl describe limitrange catalog-limits -n quota-lab
+Name:       catalog-limits
+Namespace:  quota-lab
+Type        Resource  Min   Max    Default Request  Default Limit  Max Limit/Request Ratio
+----        --------  ---   ---    ---------------  -------------  -----------------------
+Container   memory    32Mi  256Mi  64Mi             128Mi          -
+Container   cpu       50m   500m   100m             200m           -
+[exit 0]
+
+$ kubectl apply -f pod-no-resources.yaml
+pod/catalog-defaulted created
+[exit 0]
+
+$ kubectl wait -n quota-lab --for=condition=Ready pod/catalog-defaulted --timeout=60s
+pod/catalog-defaulted condition met
+[exit 0]
+
+$ kubectl get pod catalog-defaulted -n quota-lab -o jsonpath=\{.spec.containers\[0\].resources\}
+{"limits":{"cpu":"200m","memory":"128Mi"},"requests":{"cpu":"100m","memory":"64Mi"}}[exit 0]
+
+
+===== resourcequota usage =====
+
+$ kubectl apply -f quota.yaml
+resourcequota/catalog-quota created
+[exit 0]
+
+$ kubectl describe resourcequota catalog-quota -n quota-lab
+Name:            catalog-quota
+Namespace:       quota-lab
+Resource         Used   Hard
+--------         ----   ----
+limits.cpu       200m   1
+limits.memory    128Mi  512Mi
+pods             1      3
+requests.cpu     100m   500m
+requests.memory  64Mi   256Mi
+[exit 0]
+
+$ kubectl apply -f pod-small.yaml
+pod/catalog-small created
+[exit 0]
+
+$ kubectl describe resourcequota catalog-quota -n quota-lab
+Name:            catalog-quota
+Namespace:       quota-lab
+Resource         Used   Hard
+--------         ----   ----
+limits.cpu       400m   1
+limits.memory    256Mi  512Mi
+pods             2      3
+requests.cpu     200m   500m
+requests.memory  128Mi  256Mi
+[exit 0]
+
+$ kubectl get pod -n quota-lab
+NAME                READY   STATUS              RESTARTS   AGE
+catalog-defaulted   1/1     Running             0          0s
+catalog-small       0/1     ContainerCreating   0          0s
+[exit 0]
+
+===== quota exceeded =====
+
+$ kubectl apply -f pod-over-quota.yaml
+Error from server (Forbidden): error when creating "pod-over-quota.yaml": pods "catalog-over-quota" is forbidden: exceeded quota: catalog-quota, requested: requests.cpu=400m,requests.memory=200Mi, used: requests.cpu=200m,requests.memory=128Mi, limited: requests.cpu=500m,requests.memory=256Mi
+[exit 1]
+
+$ kubectl get pod -n quota-lab
+NAME                READY   STATUS              RESTARTS   AGE
+catalog-defaulted   1/1     Running             0          1s
+catalog-small       0/1     ContainerCreating   0          1s
+[exit 0]
+
+===== limitrange minimum =====
+
+$ kubectl apply -f pod-below-min.yaml
+Error from server (Forbidden): error when creating "pod-below-min.yaml": pods "catalog-below-min" is forbidden: [minimum cpu usage per Container is 50m, but request is 10m, minimum memory usage per Container is 32Mi, but request is 16Mi]
+[exit 1]
+
+===== pod count quota =====
+
+$ kubectl apply -f pod-third.yaml
+pod/catalog-third created
+[exit 0]
+
+$ kubectl describe resourcequota catalog-quota -n quota-lab
+Name:            catalog-quota
+Namespace:       quota-lab
+Resource         Used   Hard
+--------         ----   ----
+limits.cpu       600m   1
+limits.memory    384Mi  512Mi
+pods             3      3
+requests.cpu     300m   500m
+requests.memory  192Mi  256Mi
+[exit 0]
+
+$ kubectl apply -f pod-fourth.yaml
+Error from server (Forbidden): error when creating "pod-fourth.yaml": pods "catalog-fourth" is forbidden: exceeded quota: catalog-quota, requested: pods=1, used: pods=3, limited: pods=3
+[exit 1]
+
+$ kubectl get pod\,resourcequota -n quota-lab
+NAME                    READY   STATUS              RESTARTS   AGE
+pod/catalog-defaulted   1/1     Running             0          1s
+pod/catalog-small       0/1     ContainerCreating   0          1s
+pod/catalog-third       0/1     ContainerCreating   0          0s
+
+NAME                          REQUEST                                                            LIMIT                                            AGE
+resourcequota/catalog-quota   pods: 3/3, requests.cpu: 300m/500m, requests.memory: 192Mi/256Mi   limits.cpu: 600m/1, limits.memory: 384Mi/512Mi   1s
+[exit 0]
+
+===== cleanup =====
+
+$ kubectl delete ns quota-lab --wait=true
+namespace "quota-lab" deleted
+[exit 0]
+
+$ kubectl get ns quota-lab --ignore-not-found
+[exit 0]

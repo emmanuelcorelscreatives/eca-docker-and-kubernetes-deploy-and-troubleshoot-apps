@@ -2062,3 +2062,99 @@ The scheduler compares the request with allocatable memory. The fluency node has
 ```bash
 kubectl delete ns qos-lab --wait=true
 ```
+
+## Lesson 54 ResourceQuotas and LimitRanges
+
+Lesson 54 uses the fluency kind cluster and the namespace `quota-lab`. A LimitRange sets defaults, minimums, and maximums for containers in one namespace. A ResourceQuota sets a hard budget for the namespace and records how much of that budget admitted Pods have used.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-54
+kubectl apply -f namespace.yaml
+```
+
+### LimitRange defaults
+
+`limitrange.yaml` creates `catalog-limits`. For containers it sets a default request of 100m CPU and 64Mi memory, a default limit of 200m CPU and 128Mi memory, a minimum of 50m CPU and 32Mi memory, and a maximum of 500m CPU and 256Mi memory. `pod-no-resources.yaml` creates `catalog-defaulted` with no resources, so the LimitRange fills them in.
+
+```bash
+kubectl apply -f limitrange.yaml
+kubectl describe limitrange catalog-limits -n quota-lab
+# Container   memory    32Mi  256Mi  64Mi   128Mi
+# Container   cpu       50m   500m   100m   200m
+kubectl apply -f pod-no-resources.yaml
+kubectl wait -n quota-lab --for=condition=Ready pod/catalog-defaulted --timeout=60s
+kubectl get pod catalog-defaulted -n quota-lab -o jsonpath='{.spec.containers[0].resources}'
+# {"limits":{"cpu":"200m","memory":"128Mi"},"requests":{"cpu":"100m","memory":"64Mi"}}
+```
+
+The default request is what the Pod is charged against a quota when it omitted requests. The default limit is the ceiling written onto that container.
+
+### ResourceQuota usage
+
+`quota.yaml` creates `catalog-quota` with hard limits of 3 Pods, 500m CPU requests, 256Mi memory requests, 1 CPU of limits, and 512Mi of memory limits. `catalog-defaulted` is already counted. `pod-small.yaml` asks for the same amounts as those defaults.
+
+```bash
+kubectl apply -f quota.yaml
+kubectl describe resourcequota catalog-quota -n quota-lab
+# pods             1      3
+# requests.cpu     100m   500m
+# requests.memory  64Mi   256Mi
+kubectl apply -f pod-small.yaml
+kubectl describe resourcequota catalog-quota -n quota-lab
+# pods             2      3
+# requests.cpu     200m   500m
+# requests.memory  128Mi  256Mi
+kubectl get pod -n quota-lab
+# catalog-defaulted   1/1   Running
+# catalog-small       0/1   ContainerCreating
+```
+
+The quota adds each admitted Pod to the used column. Used is compared with hard before the next Pod is admitted.
+
+### A Pod that exceeds the quota
+
+`pod-over-quota.yaml` requests 400m CPU and 200Mi memory. Added to the 200m and 128Mi already used, that would pass 500m and 256Mi.
+
+```bash
+kubectl apply -f pod-over-quota.yaml
+# Error from server (Forbidden): pods "catalog-over-quota" is forbidden: exceeded quota: catalog-quota, requested: requests.cpu=400m,requests.memory=200Mi, used: requests.cpu=200m,requests.memory=128Mi, limited: requests.cpu=500m,requests.memory=256Mi
+kubectl get pod -n quota-lab
+# catalog-defaulted
+# catalog-small
+```
+
+The API rejects the Pod at admission. It is not created, so it does not appear as Pending.
+
+### A Pod below the LimitRange minimum
+
+`pod-below-min.yaml` requests 10m CPU and 16Mi memory, below the minimum of 50m and 32Mi.
+
+```bash
+kubectl apply -f pod-below-min.yaml
+# Error from server (Forbidden): pods "catalog-below-min" is forbidden: [minimum cpu usage per Container is 50m, but request is 10m, minimum memory usage per Container is 32Mi, but request is 16Mi]
+```
+
+This rejection comes from the LimitRange, not from the quota. The message names the minimum and the request that was too small.
+
+### The Pod count limit
+
+`pod-third.yaml` is admitted and brings the Pod count to 3 of 3. `pod-fourth.yaml` asks for the same small resources, but the Pod count is already full.
+
+```bash
+kubectl apply -f pod-third.yaml
+kubectl describe resourcequota catalog-quota -n quota-lab
+# pods             3      3
+# requests.cpu     300m   500m
+# requests.memory  192Mi  256Mi
+kubectl apply -f pod-fourth.yaml
+# Error from server (Forbidden): pods "catalog-fourth" is forbidden: exceeded quota: catalog-quota, requested: pods=1, used: pods=3, limited: pods=3
+kubectl get pod,resourcequota -n quota-lab
+# pods: 3/3, requests.cpu: 300m/500m, requests.memory: 192Mi/256Mi
+```
+
+The Pod count is a separate hard limit. A Pod can fit the CPU and memory budget and still be rejected because the namespace already has three Pods.
+
+```bash
+kubectl delete ns quota-lab --wait=true
+```
