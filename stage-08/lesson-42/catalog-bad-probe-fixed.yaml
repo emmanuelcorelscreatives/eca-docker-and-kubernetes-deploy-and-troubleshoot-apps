@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-bad-probe
+  namespace: pods-lab
+  labels:
+    app: catalog-bad-probe
+spec:
+  containers:
+    - name: catalog-api
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 5
+        failureThreshold: 3
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+        periodSeconds: 10
+        failureThreshold: 3
