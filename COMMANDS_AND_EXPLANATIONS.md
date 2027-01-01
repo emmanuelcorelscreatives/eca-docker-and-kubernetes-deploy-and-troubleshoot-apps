@@ -1485,3 +1485,21 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl apply -f catalog-statefulset.yaml`: Creates headless Service `catalog-state` and StatefulSet `catalog-state`.
 - `kubectl get statefulsets -n pods-lab`: Shows `catalog-state` ready `2/2`.
 - `kubectl get pods -n pods-lab -l app=catalog-state -o wide`: Shows stable names `catalog-state-0` and `catalog-state-1`.
+
+## Lesson 38: ConfigMaps: Externalize Configuration as Environment Variables and Files (`stage-08/lesson-38/`)
+
+- `nl -ba catalog-configmap.yaml`: Shows the ConfigMap manifest with line numbers. `apiVersion: v1` is the core API, `kind: ConfigMap` stores configuration, `metadata.name` is `catalog-config`, and `metadata.namespace` is `pods-lab`. The data keys are `APP_VERSION` `3.8.0`, `CATALOG_MODE` `training`, and the literal block `catalog.properties`.
+- `kubectl apply -f catalog-configmap.yaml`: Creates the ConfigMap. The reply is `configmap/catalog-config created`.
+- `kubectl get configmaps -n pods-lab`: Shows `catalog-config` with `DATA 3`, because the ConfigMap has three keys.
+- `kubectl get configmap catalog-config -n pods-lab -o yaml`: Shows the stored data, including `APP_VERSION: 3.8.0` and the three lines inside `catalog.properties`.
+- `kubectl describe configmap catalog-config -n pods-lab`: Shows the same keys and `Events: <none>`.
+- `kubectl apply -f catalog-config-env.yaml`: Creates Pod `catalog-config-env`. `envFrom` with `configMapRef` name `catalog-config` loads every ConfigMap key as an environment variable.
+- `kubectl exec catalog-config-env -n pods-lab -- printenv APP_VERSION`: Prints `3.8.0`, not the image default `3.0.0`.
+- `kubectl exec catalog-config-env -n pods-lab -- printenv CATALOG_MODE`: Prints `training`.
+- `kubectl exec catalog-config-env -n pods-lab -- wget -qO- http://127.0.0.1:8080/health`: Returns JSON whose version field is `3.8.0`.
+- `kubectl apply -f catalog-config-file.yaml`: Creates Pod `catalog-config-file`, which mounts ConfigMap `catalog-config` at `/etc/catalog` read only.
+- `kubectl exec catalog-config-file -n pods-lab -- ls -la /etc/catalog`: Shows each key as a file, including `APP_VERSION`, `CATALOG_MODE`, and `catalog.properties`.
+- `kubectl exec catalog-config-file -n pods-lab -- cat /etc/catalog/catalog.properties`: Prints `service=catalog-api`, `mode=training`, and `version=3.8.0`.
+- `kubectl exec catalog-config-file -n pods-lab -- printenv APP_VERSION`: Prints `3.0.0`, because mounting files does not also create environment variables.
+- `kubectl describe pod catalog-config-env -n pods-lab`: Shows `Environment Variables from: catalog-config ConfigMap Optional: false`.
+- `kubectl describe pod catalog-config-file -n pods-lab`: Shows `/etc/catalog from catalog-config (ro)`.

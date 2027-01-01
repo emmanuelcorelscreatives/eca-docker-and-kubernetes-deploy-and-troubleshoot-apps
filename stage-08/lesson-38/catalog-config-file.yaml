@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-config-file
+  namespace: pods-lab
+  labels:
+    app: catalog-config-file
+spec:
+  containers:
+    - name: catalog-api
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - name: catalog-config
+          mountPath: /etc/catalog
+          readOnly: true
+  volumes:
+    - name: catalog-config
+      configMap:
+        name: catalog-config

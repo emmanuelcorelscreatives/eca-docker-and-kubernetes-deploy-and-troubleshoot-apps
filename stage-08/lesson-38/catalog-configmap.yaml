@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-config
+  namespace: pods-lab
+data:
+  APP_VERSION: "3.8.0"
+  CATALOG_MODE: "training"
+  catalog.properties: |
+    service=catalog-api
+    mode=training
+    version=3.8.0
