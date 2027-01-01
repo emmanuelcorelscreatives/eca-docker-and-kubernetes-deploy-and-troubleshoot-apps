@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog
+  namespace: policy-lab
+  labels:
+    app: catalog
+spec:
+  containers:
+    - name: catalog
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - name: http
+          containerPort: 8080
+      env:
+        - name: APP_VERSION
+          value: "3.1.0"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  namespace: policy-lab
+  labels:
+    app: frontend
+spec:
+  containers:
+    - name: frontend
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      command:
+        - sleep
+        - "3600"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: untrusted
+  namespace: policy-lab
+  labels:
+    app: untrusted
+spec:
+  containers:
+    - name: untrusted
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      command:
+        - sleep
+        - "3600"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: monitor
+  namespace: policy-monitor
+  labels:
+    app: monitor
+spec:
+  containers:
+    - name: monitor
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      command:
+        - sleep
+        - "3600"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-api
+  namespace: policy-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: catalog
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

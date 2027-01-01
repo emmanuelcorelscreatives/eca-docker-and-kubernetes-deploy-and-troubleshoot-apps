@@ -92,3 +92,12 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 8, Lesson 35:** [Multi-Container Pods: Init Containers, Sidecars and Shared Volumes](stage-08/lesson-35/README.md)
 - **Stage 8, Lesson 36:** [ReplicaSets and Deployments: Desired State, Self-Healing and Rolling Updates](stage-08/lesson-36/README.md)
 - **Stage 8, Lesson 37:** [Jobs, CronJobs, DaemonSets and StatefulSets: Choosing the Right Workload](stage-08/lesson-37/README.md)
+
+
+## Lesson 47 policy cluster
+
+Lesson 47 uses a separate kind cluster named policy because kindnet on fluency did not enforce NetworkPolicy on this host. The hub and this course do not require a specific CNI. The curriculum pins Cilium v1.20.6 and Calico v3.33.1 as options.
+
+kindnet accepted default deny, but the clients still reached catalog. kindnet logged failures reading /proc/net/netfilter/nfnetlink_queue. This kernel has BPF and nftables, but not CONFIG_IP_SET, CONFIG_VXLAN, CONFIG_GENEVE, or CONFIG_NETFILTER_XT_TARGET_CT. Calico v3.33.1 did not become ready because ipset returned Invalid argument.
+
+Create policy with stage-09/lesson-47/kind-policy.yaml (disableDefaultCNI: true, pod subnet 192.168.0.0/16) and install stage-09/lesson-47/cilium-v1.20.6.yaml. Cilium uses native routing on this single-node cluster, with iptables rule installation and the L7 proxy disabled. Leave the fluency cluster and the Lesson 46 Gateway setup unchanged. Details are in stage-09/lesson-47/SETUP_POLICY_CLUSTER.md.
