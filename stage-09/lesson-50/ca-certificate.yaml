@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: catalog-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: catalog-lab-ca
+  secretName: catalog-ca
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+    group: cert-manager.io

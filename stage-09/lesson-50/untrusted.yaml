@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: untrusted
+  namespace: routing-lab
+  labels:
+    app: untrusted
+spec:
+  containers:
+    - name: untrusted
+      image: catalog-api:3.1.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]

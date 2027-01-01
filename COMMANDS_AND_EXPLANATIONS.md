@@ -1620,3 +1620,105 @@ docker exec policy-control-plane curl -sS -D - -o /dev/null   --resolve catalog.
 docker exec policy-control-plane curl -sS -L -D - --cacert /catalog-ca.crt   --resolve catalog.example.com:80:$GW --resolve catalog.example.com:443:$GW http://catalog.example.com/
 # 301, then HTTP/2 200
 ```
+
+
+## Lesson 50 Troubleshooting Drill: Service, DNS, Gateway, TLS and NetworkPolicy Failures
+
+Lesson 50 uses the Lesson 49 policy cluster. Apply one fault, record the symptom, diagnose the object that owns it, restore the original manifest, and confirm the baseline before the next fault.
+
+```bash
+export KUBECONFIG=/tmp/l47-kubeconfig
+GW=10.96.109.213
+docker exec policy-control-plane curl -sS -w ' http=%{http_code}\n' --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# HTTP 200
+kubectl exec -n routing-lab untrusted -- nslookup catalog-api.routing-lab.svc.cluster.local
+# Address: 10.96.87.213
+```
+
+### Fault 1: Service selector
+
+`faults/01-service-selector.yaml` sets the catalog-api selector to `app=catalog-missing`. The Pods stay Running with `app=catalog-api`, but the Service has no endpoints.
+
+```bash
+kubectl apply -f stage-09/lesson-50/faults/01-service-selector.yaml
+docker exec policy-control-plane curl -sS -w ' http=%{http_code}\n' --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# http=503, and a request that reaches the canary can still be http=200
+kubectl describe svc catalog-api -n routing-lab
+# Selector: app=catalog-missing
+# Endpoints: <none>
+kubectl get endpointslice -n routing-lab -l kubernetes.io/service-name=catalog-api
+# no endpoints
+kubectl get pods -n routing-lab -l app=catalog-api --show-labels
+kubectl apply -f stage-09/lesson-50/catalog-service.yaml
+```
+
+The route splits traffic 80/20, so one successful canary response does not prove the catalog Service has endpoints.
+
+### Fault 2: DNS policy
+
+`faults/02-dns-policy.yaml` changes the allow-dns destination Pod selector to `k8s-app=kube-dns-missing`.
+
+```bash
+kubectl apply -f stage-09/lesson-50/faults/02-dns-policy.yaml
+kubectl exec -n routing-lab untrusted -- nslookup catalog-api.routing-lab.svc.cluster.local
+# connection timed out; no servers could be reached
+docker exec policy-control-plane curl -sS -w ' http=%{http_code}\n' --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# http=200
+kubectl get pods -n kube-system -l k8s-app=kube-dns --show-labels
+kubectl describe networkpolicy allow-dns -n routing-lab
+kubectl apply -f stage-09/lesson-50/allow-dns.yaml
+```
+
+HTTPS by address still works, so the failure is name resolution, not the Gateway.
+
+### Fault 3: HTTPRoute sectionName
+
+`faults/03-gateway-route.yaml` sets `sectionName: https-missing`.
+
+```bash
+kubectl apply -f stage-09/lesson-50/faults/03-gateway-route.yaml
+docker exec policy-control-plane curl -sS -D - --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# HTTP/2 404
+kubectl get httproute catalog-routing -n routing-lab -o jsonpath='{.spec.parentRefs}{"\n"}'
+kubectl get httproute catalog-routing -n routing-lab -o jsonpath='{range .status.parents[*]}{range .conditions[*]}{.type}={.status} {.reason}{"\n"}{end}{end}'
+# Accepted=False NoMatchingParent
+kubectl get gateway catalog-gateway -n routing-lab -o jsonpath='{range .spec.listeners[*]}{.name} {.port} {.protocol}{"\n"}{end}'
+# http 80 HTTP
+# https 443 HTTPS
+kubectl apply -f stage-09/lesson-50/catalog-routing-https.yaml
+```
+
+### Fault 4: TLS Secret reference
+
+`faults/04-tls-secret.yaml` sets the HTTPS listener certificate reference to `catalog-tls-missing`.
+
+```bash
+kubectl apply -f stage-09/lesson-50/faults/04-tls-secret.yaml
+docker exec policy-control-plane curl -sv --max-time 8 --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/ -o /dev/null
+# Connection refused
+docker exec policy-control-plane sh -c 'echo | openssl s_client -connect 10.96.109.213:443 -servername catalog.example.com 2>&1' | head -12
+kubectl get gateway catalog-gateway -n routing-lab -o jsonpath='{.status.listeners}'
+# HTTPS listener ResolvedRefs=False InvalidCertificateRef
+kubectl get certificate,secret,certificaterequest -n routing-lab
+# certificate catalog-tls Ready; certificaterequest catalog-tls-1 approved and Ready
+kubectl apply -f stage-09/lesson-50/catalog-gateway-https.yaml
+```
+
+A Ready Certificate does not help if the listener names a different Secret. This cluster did not need an Order object for that diagnosis.
+
+### Fault 5: NetworkPolicy source namespace
+
+`faults/05-networkpolicy.yaml` sets the allow-gateway namespace selector to `envoy-missing`.
+
+```bash
+kubectl apply -f stage-09/lesson-50/faults/05-networkpolicy.yaml
+docker exec policy-control-plane curl -sS --max-time 6 -w ' http=%{http_code}\n' --cacert /catalog-ca.crt --resolve catalog.example.com:443:$GW https://catalog.example.com/
+# timeout, http=000
+docker exec policy-control-plane curl -sS -D - -o /dev/null --resolve catalog.example.com:80:$GW http://catalog.example.com/
+# HTTP/1.1 301
+kubectl describe networkpolicy allow-gateway -n routing-lab
+kubectl get ns envoy-gateway-system --show-labels
+kubectl apply -f stage-09/lesson-50/allow-gateway.yaml
+```
+
+After each restore, HTTPS returned 200. At the end, the Service selector was `app=catalog-api`, allow-dns selected `kube-dns`, catalog-routing used `sectionName: https`, the HTTPS listener referenced `catalog-tls`, and allow-gateway selected `envoy-gateway-system` and the proxy component.
