@@ -91,3 +91,4 @@ stages/                        Stage-by-stage lesson notes, manifests, and chall
 - **Stage 8, Lesson 34:** [Pods Explained: YAML Manifests, kubectl apply, describe and the Pod Lifecycle](stage-08/lesson-34/README.md)
 - **Stage 8, Lesson 35:** [Multi-Container Pods: Init Containers, Sidecars and Shared Volumes](stage-08/lesson-35/README.md)
 - **Stage 8, Lesson 36:** [ReplicaSets and Deployments: Desired State, Self-Healing and Rolling Updates](stage-08/lesson-36/README.md)
+- **Stage 8, Lesson 37:** [Jobs, CronJobs, DaemonSets and StatefulSets: Choosing the Right Workload](stage-08/lesson-37/README.md)

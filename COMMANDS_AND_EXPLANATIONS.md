@@ -1467,3 +1467,21 @@ docker volume ls --filter label=com.docker.compose.project=catalog-stack
 - `kubectl set image deployment/catalog catalog-api=catalog-api:3.2.0 -n pods-lab`: Changes the Pod template image. The new ReplicaSet `catalog-6d79cf7cf7` scales to desired `2`, and the old ReplicaSet `catalog-7857c6c9d8` scales to desired `0`.
 - `kubectl rollout history deployment/catalog -n pods-lab`: Lists revision `1` and revision `2`.
 - `kubectl describe deployment catalog -n pods-lab`: Shows strategy `RollingUpdate`, `25% max unavailable`, `25% max surge`, image `catalog-api:3.2.0`, and revision `2`.
+
+## Lesson 37: Jobs, CronJobs, DaemonSets and StatefulSets: Choosing the Right Workload (`stage-08/lesson-37/`)
+
+- `nl -ba catalog-job.yaml`: Shows the Job manifest with line numbers. `apiVersion: batch/v1` is the batch API, `kind: Job` runs a task to completion, `metadata.name` is `catalog-report`, and `metadata.namespace` is `pods-lab`. `spec.backoffLimit: 2` is how many times the Job may retry a failed Pod. `restartPolicy: Never` means a failed container is not restarted inside the same Pod. The container prints `catalog report complete` and exits.
+- `kubectl apply -f catalog-job.yaml`: Creates the Job. The reply is `job.batch/catalog-report created`.
+- `kubectl get jobs -n pods-lab`: Shows `catalog-report` with completions `1/1` after the Pod finishes.
+- `kubectl get pods -n pods-lab`: Shows the Job Pod with status `Completed`, not `Running`.
+- `kubectl logs job/catalog-report -n pods-lab`: Prints `catalog report complete`.
+- `nl -ba catalog-cronjob.yaml`: Shows `kind: CronJob`, name `catalog-nightly`, schedule `*/5 * * * *`, and `concurrencyPolicy: Forbid`. The schedule means every five minutes. Forbid means a new run does not start while the previous run is still active.
+- `kubectl apply -f catalog-cronjob.yaml`: Creates the CronJob. The reply is `cronjob.batch/catalog-nightly created`.
+- `kubectl get cronjobs -n pods-lab`: Shows the schedule, suspend `False`, and active `0` before the next scheduled run.
+- `kubectl create job catalog-nightly-manual --from=cronjob/catalog-nightly -n pods-lab`: Creates one Job from the CronJob without waiting for the clock.
+- `kubectl logs job/catalog-nightly-manual -n pods-lab`: Prints `catalog nightly report complete`.
+- `kubectl apply -f catalog-daemonset.yaml`: Creates DaemonSet `catalog-node-agent`.
+- `kubectl get daemonsets -n pods-lab`: Shows desired `1`, current `1`, and ready `1`, because this cluster has one node.
+- `kubectl apply -f catalog-statefulset.yaml`: Creates headless Service `catalog-state` and StatefulSet `catalog-state`.
+- `kubectl get statefulsets -n pods-lab`: Shows `catalog-state` ready `2/2`.
+- `kubectl get pods -n pods-lab -l app=catalog-state -o wide`: Shows stable names `catalog-state-0` and `catalog-state-1`.

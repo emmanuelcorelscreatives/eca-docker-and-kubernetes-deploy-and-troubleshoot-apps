@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: catalog-nightly
+  namespace: pods-lab
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: report
+              image: catalog-api:3.1.0
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-c", "print('catalog nightly report complete')"]

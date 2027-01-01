@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: catalog-node-agent
+  namespace: pods-lab
+spec:
+  selector:
+    matchLabels:
+      app: catalog-node-agent
+  template:
+    metadata:
+      labels:
+        app: catalog-node-agent
+    spec:
+      containers:
+        - name: catalog-api
+          image: catalog-api:3.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
