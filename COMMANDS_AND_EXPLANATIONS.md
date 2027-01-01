@@ -1970,3 +1970,95 @@ When a StatefulSet Pod stays Pending, read the claim events first. Here the clai
 ```bash
 kubectl delete ns postgres-lab --wait=true
 ```
+
+## Lesson 53 Requests, Limits and QoS
+
+Lesson 53 uses the fluency kind cluster. A request is what the scheduler reserves. A limit is the ceiling the runtime enforces. The requests and limits also place the Pod in a quality of service class.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-53
+kubectl apply -f namespace.yaml
+```
+
+### The three quality of service classes
+
+`qos-guaranteed.yaml` sets CPU request and limit to 100m, and memory request and limit to 64Mi. `qos-burstable.yaml` sets requests below limits: CPU 50m request and 200m limit, memory 32Mi request and 128Mi limit. `qos-besteffort.yaml` sets no resources.
+
+```bash
+kubectl apply -f qos-guaranteed.yaml
+kubectl apply -f qos-burstable.yaml
+kubectl apply -f qos-besteffort.yaml
+kubectl wait -n qos-lab --for=condition=Ready pod/qos-guaranteed pod/qos-burstable pod/qos-besteffort --timeout=60s
+kubectl get pod -n qos-lab -o custom-columns=NAME:.metadata.name,QOS:.status.qosClass,CPU_REQ:.spec.containers[0].resources.requests.cpu,CPU_LIM:.spec.containers[0].resources.limits.cpu,MEM_REQ:.spec.containers[0].resources.requests.memory,MEM_LIM:.spec.containers[0].resources.limits.memory
+# qos-besteffort   BestEffort
+# qos-burstable    Burstable    50m   200m   32Mi   128Mi
+# qos-guaranteed   Guaranteed   100m  100m   64Mi   64Mi
+```
+
+Guaranteed requires CPU and memory requests and limits, with each request equal to its limit. Burstable has at least one request or limit, but is not Guaranteed. BestEffort has neither.
+
+### Memory limit and OOMKilled
+
+`oom-demo.yaml` requests 32Mi and limits memory to 64Mi. The container keeps allocating memory.
+
+```bash
+kubectl apply -f oom-demo.yaml
+kubectl get pod oom-demo -n qos-lab
+# oom-demo   0/1   OOMKilled
+kubectl describe pod oom-demo -n qos-lab
+# Reason: OOMKilled
+# Exit Code: 137
+```
+
+Memory is not throttled. When the container crosses the memory limit, the kernel kills it.
+
+### CPU limit and throttling
+
+`cpu-throttle.yaml` requests 50m CPU and limits CPU to 100m. The container runs a busy loop.
+
+```bash
+kubectl apply -f cpu-throttle.yaml
+kubectl wait -n qos-lab --for=condition=Ready pod/cpu-throttle --timeout=40s
+kubectl exec -n qos-lab cpu-throttle -- cat /sys/fs/cgroup/cpu.stat
+# nr_periods ...
+# nr_throttled 65
+# throttled_usec ...
+```
+
+A CPU limit slows the container. It does not kill it. `nr_throttled` counts the periods in which the container was held back.
+
+### Pod-level resources
+
+`pod-level.yaml` has two containers, `api` and `worker`. The budget is on the Pod, under `spec.resources`: request 200m CPU and 128Mi memory, limit 400m CPU and 256Mi memory.
+
+```bash
+kubectl apply -f pod-level.yaml
+kubectl wait -n qos-lab --for=condition=Ready pod/pod-level --timeout=60s
+kubectl get pod pod-level -n qos-lab
+# pod-level   2/2   Running
+kubectl get pod pod-level -n qos-lab -o jsonpath='{.spec.resources}'
+# limits cpu 400m memory 256Mi, requests cpu 200m memory 128Mi
+kubectl get pod pod-level -n qos-lab -o jsonpath='{.status.qosClass}'
+# Burstable
+```
+
+Pod-level resources let the containers share one budget.
+
+### Pending memory request and an invalid limit
+
+```bash
+kubectl apply -f too-large.yaml
+kubectl get pod too-large -n qos-lab
+# too-large   0/1   Pending
+kubectl describe pod too-large -n qos-lab
+# FailedScheduling: 0/1 nodes are available: 1 Insufficient memory
+kubectl apply -f limit-below-request.yaml
+# The Pod "limit-below-request" is invalid: spec.containers[0].resources.requests: Invalid value: "128Mi": must be less than or equal to memory limit of 64Mi
+```
+
+The scheduler compares the request with allocatable memory. The fluency node has about 16Gi allocatable, so a 32Gi request stays Pending. A limit below the request is rejected before the Pod is created.
+
+```bash
+kubectl delete ns qos-lab --wait=true
+```

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qos-besteffort
+  namespace: qos-lab
+  labels:
+    app: qos-besteffort
+spec:
+  containers:
+    - name: app
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]

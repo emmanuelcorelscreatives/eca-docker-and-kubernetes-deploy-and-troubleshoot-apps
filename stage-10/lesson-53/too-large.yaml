@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: too-large
+  namespace: qos-lab
+spec:
+  restartPolicy: Never
+  containers:
+    - name: app
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          memory: 32Gi
+          cpu: 100m
+        limits:
+          memory: 32Gi
+          cpu: 100m

@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-demo
+  namespace: qos-lab
+spec:
+  restartPolicy: Never
+  containers:
+    - name: app
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["python", "-c", "chunks=[]\nwhile True:\n    chunks.append(bytearray(8*1024*1024))\n"]
+      resources:
+        requests:
+          memory: 32Mi
+          cpu: 50m
+        limits:
+          memory: 64Mi
+          cpu: 200m

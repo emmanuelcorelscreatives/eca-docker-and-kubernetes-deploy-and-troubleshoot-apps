@@ -1,0 +1,374 @@
+Lesson 53 ground truth
+Captured: 2027-01-01 17:37:47 UTC
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== node allocatable =====
+
+$ kubectl describe node fluency-control-plane
+Name:               fluency-control-plane
+Roles:              control-plane
+Labels:             beta.kubernetes.io/arch=amd64
+                    beta.kubernetes.io/os=linux
+                    kubernetes.io/arch=amd64
+                    kubernetes.io/hostname=fluency-control-plane
+                    kubernetes.io/os=linux
+                    node-role.kubernetes.io/control-plane=
+Annotations:        node.alpha.kubernetes.io/ttl: 0
+                    volumes.kubernetes.io/controller-managed-attach-detach: true
+CreationTimestamp:  Thu, 31 Dec 2026 18:13:19 +0000
+Taints:             <none>
+Unschedulable:      false
+Lease:
+  HolderIdentity:  fluency-control-plane
+  AcquireTime:     <unset>
+  RenewTime:       Fri, 01 Jan 2027 17:37:44 +0000
+Conditions:
+  Type             Status  LastHeartbeatTime                 LastTransitionTime                Reason                       Message
+  ----             ------  -----------------                 ------------------                ------                       -------
+  MemoryPressure   False   Fri, 01 Jan 2027 17:32:54 +0000   Thu, 31 Dec 2026 18:13:17 +0000   KubeletHasSufficientMemory   kubelet has sufficient memory available
+  DiskPressure     False   Fri, 01 Jan 2027 17:32:54 +0000   Thu, 31 Dec 2026 18:13:17 +0000   KubeletHasNoDiskPressure     kubelet has no disk pressure
+  PIDPressure      False   Fri, 01 Jan 2027 17:32:54 +0000   Thu, 31 Dec 2026 18:13:17 +0000   KubeletHasSufficientPID      kubelet has sufficient PID available
+  Ready            True    Fri, 01 Jan 2027 17:32:54 +0000   Fri, 01 Jan 2027 11:24:22 +0000   KubeletReady                 kubelet is posting ready status
+Addresses:
+  InternalIP:  172.24.0.2
+  Hostname:    fluency-control-plane
+Capacity:
+  cpu:                8
+  ephemeral-storage:  136816103424
+  hugepages-1Gi:      0
+  hugepages-2Mi:      0
+  memory:             16386408Ki
+  pods:               110
+Allocatable:
+  cpu:                8
+  ephemeral-storage:  136816103424
+  hugepages-1Gi:      0
+  hugepages-2Mi:      0
+  memory:             16386408Ki
+  pods:               110
+System Info:
+  Machine ID:                 903c00380a2d4d3b86f35e097c934c1f
+  System UUID:                903c00380a2d4d3b86f35e097c934c1f
+  Boot ID:                    a941bb6b-765d-4a7e-a4f4-79f7b6249565
+  Kernel Version:             6.12.115+
+  OS Image:                   Debian GNU/Linux 13 (trixie)
+  Operating System:           linux
+  Architecture:               amd64
+  Container Runtime Version:  containerd://2.3.4
+  Kubelet Version:            v1.37.0
+PodCIDR:                      10.244.0.0/24
+PodCIDRs:                     10.244.0.0/24
+ProviderID:                   kind://docker/fluency/fluency-control-plane
+Non-terminated Pods:          (56 in total)
+  Namespace                   Name                                                           CPU Requests  CPU Limits  Memory Requests  Memory Limits  Age
+  ---------                   ----                                                           ------------  ----------  ---------------  -------------  ---
+  catalog-dev                 catalog-api-74c4ffcfcd-g7z9p                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         23h
+  catalog-dev                 catalog-api-74c4ffcfcd-trcnt                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         23h
+  cert-manager                cert-manager-66fb7cc84d-gnf9f                                  0 (0%)        0 (0%)      0 (0%)           0 (0%)         4h50m
+  cert-manager                cert-manager-cainjector-7d97b8d879-wmfrd                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         4h50m
+  cert-manager                cert-manager-webhook-7d46b4ff76-6fxvl                          0 (0%)        0 (0%)      0 (0%)           0 (0%)         4h50m
+  default                     catalog-api-74c4ffcfcd-6bb26                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         23h
+  default                     catalog-api-74c4ffcfcd-lx8cc                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         23h
+  envoy-gateway-system        envoy-gateway-684746c48f-2d9mm                                 100m (1%)     0 (0%)      256Mi (1%)       1Gi (6%)       7h59m
+  envoy-gateway-system        envoy-routing-lab-catalog-gateway-a7aaa0b5-7c9489bcbc-gsppt    110m (1%)     0 (0%)      544Mi (3%)       0 (0%)         7h53m
+  expose-lab                  catalog-546b64b7c7-gpj85                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         9h
+  expose-lab                  catalog-546b64b7c7-kn8zw                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         9h
+  expose-lab                  catalog-client                                                 0 (0%)        0 (0%)      0 (0%)           0 (0%)         9h
+  ingress-lab                 catalog-546b64b7c7-4wq7n                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         8h
+  ingress-lab                 catalog-546b64b7c7-jzbx2                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         8h
+  ingress-lab                 catalog-client                                                 0 (0%)        0 (0%)      0 (0%)           0 (0%)         8h
+  kube-system                 coredns-559f6c778d-jffrs                                       100m (1%)     0 (0%)      70Mi (0%)        170Mi (1%)     23h
+  kube-system                 coredns-559f6c778d-jklz5                                       100m (1%)     0 (0%)      70Mi (0%)        170Mi (1%)     23h
+  kube-system                 etcd-fluency-control-plane                                     100m (1%)     0 (0%)      100Mi (0%)       0 (0%)         23h
+  kube-system                 kindnet-p7vpj                                                  100m (1%)     0 (0%)      50Mi (0%)        0 (0%)         7h3m
+  kube-system                 kube-apiserver-fluency-control-plane                           250m (3%)     0 (0%)      0 (0%)           0 (0%)         23h
+  kube-system                 kube-controller-manager-fluency-control-plane                  200m (2%)     0 (0%)      0 (0%)           0 (0%)         23h
+  kube-system                 kube-proxy-57zd2                                               0 (0%)        0 (0%)      0 (0%)           0 (0%)         11h
+  kube-system                 kube-scheduler-fluency-control-plane                           100m (1%)     0 (0%)      0 (0%)           0 (0%)         23h
+  local-path-storage          local-path-provisioner-75f7fc7dc5-xmwd7                        0 (0%)        0 (0%)      0 (0%)           0 (0%)         23h
+  pods-lab                    catalog-6d79cf7cf7-257n5                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         18h
+  pods-lab                    catalog-6d79cf7cf7-rdscz                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         18h
+  pods-lab                    catalog-bad-probe                                              0 (0%)        0 (0%)      0 (0%)           0 (0%)         11h
+  pods-lab                    catalog-config-env                                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         17h
+  pods-lab                    catalog-config-file                                            0 (0%)        0 (0%)      0 (0%)           0 (0%)         17h
+  pods-lab                    catalog-crash                                                  0 (0%)        0 (0%)      0 (0%)           0 (0%)         11h
+  pods-lab                    catalog-milestone-6c8dc48bff-m2xjq                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         13h
+  pods-lab                    catalog-milestone-6c8dc48bff-ps7b5                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         13h
+  pods-lab                    catalog-multi                                                  0 (0%)        0 (0%)      0 (0%)           0 (0%)         19h
+  pods-lab                    catalog-no-startup                                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         14h
+  pods-lab                    catalog-node-agent-kv6km                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         17h
+  pods-lab                    catalog-not-ready                                              0 (0%)        0 (0%)      0 (0%)           0 (0%)         14h
+  pods-lab                    catalog-pending                                                0 (0%)        0 (0%)      0 (0%)           0 (0%)         12h
+  pods-lab                    catalog-pod                                                    0 (0%)        0 (0%)      0 (0%)           0 (0%)         20h
+  pods-lab                    catalog-secret-env                                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         15h
+  pods-lab                    catalog-secret-file                                            0 (0%)        0 (0%)      0 (0%)           0 (0%)         16h
+  pods-lab                    catalog-slow-start                                             0 (0%)        0 (0%)      0 (0%)           0 (0%)         14h
+  pods-lab                    catalog-state-0                                                0 (0%)        0 (0%)      0 (0%)           0 (0%)         17h
+  pods-lab                    catalog-state-1                                                0 (0%)        0 (0%)      0 (0%)           0 (0%)         17h
+  postgres-lab                postgres-0                                                     0 (0%)        0 (0%)      0 (0%)           0 (0%)         19m
+  postgres-lab                postgres-1                                                     0 (0%)        0 (0%)      0 (0%)           0 (0%)         17m
+  routing-lab                 catalog-55d66df799-jc5rc                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         7h29m
+  routing-lab                 catalog-55d66df799-r4qhv                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         7h29m
+  routing-lab                 catalog-canary-d744d5977-vfr97                                 0 (0%)        0 (0%)      0 (0%)           0 (0%)         7h28m
+  routing-lab                 catalog-client                                                 0 (0%)        0 (0%)      0 (0%)           0 (0%)         7h28m
+  services-lab                catalog-546b64b7c7-d4625                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         10h
+  services-lab                catalog-546b64b7c7-vt598                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         10h
+  services-lab                catalog-546b64b7c7-ws46j                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         10h
+  services-lab                catalog-client                                                 0 (0%)        0 (0%)      0 (0%)           0 (0%)         10h
+  storage-lab                 use-rwop                                                       0 (0%)        0 (0%)      0 (0%)           0 (0%)         67m
+  troubleshoot                catalog-api-74c4ffcfcd-8rrr4                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         22h
+  troubleshoot                catalog-api-74c4ffcfcd-s5q4r                                   0 (0%)        0 (0%)      0 (0%)           0 (0%)         22h
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests     Limits
+  --------           --------     ------
+  cpu                1160m (14%)  0 (0%)
+  memory             1090Mi (6%)  1364Mi (8%)
+  ephemeral-storage  0 (0%)       0 (0%)
+  hugepages-1Gi      0 (0%)       0 (0%)
+  hugepages-2Mi      0 (0%)       0 (0%)
+Events:              <none>
+[exit 0]
+
+===== qos classes =====
+
+$ kubectl apply -f namespace.yaml
+namespace/qos-lab created
+[exit 0]
+
+$ kubectl apply -f qos-guaranteed.yaml
+pod/qos-guaranteed created
+[exit 0]
+
+$ kubectl apply -f qos-burstable.yaml
+pod/qos-burstable created
+[exit 0]
+
+$ kubectl apply -f qos-besteffort.yaml
+pod/qos-besteffort created
+[exit 0]
+
+$ kubectl wait -n qos-lab --for=condition=Ready pod/qos-guaranteed pod/qos-burstable pod/qos-besteffort --timeout=60s
+pod/qos-guaranteed condition met
+pod/qos-burstable condition met
+pod/qos-besteffort condition met
+[exit 0]
+
+$ kubectl get pod -n qos-lab -o custom-columns=NAME:.metadata.name\,QOS:.status.qosClass\,CPU_REQ:.spec.containers\[0\].resources.requests.cpu\,CPU_LIM:.spec.containers\[0\].resources.limits.cpu\,MEM_REQ:.spec.containers\[0\].resources.requests.memory\,MEM_LIM:.spec.containers\[0\].resources.limits.memory
+NAME             QOS          CPU_REQ   CPU_LIM   MEM_REQ   MEM_LIM
+qos-besteffort   BestEffort   <none>    <none>    <none>    <none>
+qos-burstable    Burstable    50m       200m      32Mi      128Mi
+qos-guaranteed   Guaranteed   100m      100m      64Mi      64Mi
+[exit 0]
+
+===== oomkilled =====
+
+$ kubectl apply -f oom-demo.yaml
+pod/oom-demo created
+[exit 0]
+
+$ kubectl get pod oom-demo -n qos-lab
+NAME       READY   STATUS      RESTARTS   AGE
+oom-demo   0/1     OOMKilled   0          8s
+[exit 0]
+
+$ kubectl get pod oom-demo -n qos-lab -o jsonpath=\{.status.containerStatuses\[0\].state\}
+{"terminated":{"containerID":"containerd://44504db0ba81adaa200c68547e749d0eda0b99730d556e654fd694d941ea409d","exitCode":137,"finishedAt":"2027-01-01T17:37:50Z","reason":"OOMKilled","startedAt":"2027-01-01T17:37:49Z"}}[exit 0]
+
+
+$ kubectl describe pod oom-demo -n qos-lab
+Name:             oom-demo
+Namespace:        qos-lab
+Priority:         0
+Service Account:  default
+Node:             fluency-control-plane/172.24.0.2
+Start Time:       Fri, 01 Jan 2027 17:37:49 +0000
+Labels:           <none>
+Annotations:      <none>
+Status:           Failed
+IP:               10.244.0.249
+IPs:
+  IP:  10.244.0.249
+Containers:
+  app:
+    Container ID:  containerd://44504db0ba81adaa200c68547e749d0eda0b99730d556e654fd694d941ea409d
+    Image:         catalog-api:3.2.0
+    Image ID:      docker.io/library/import-2026-12-31@sha256:7c8a31b8f05230e5542cc1828f7a463b375d8415a3589cc0b3b8a2746e15b1b7
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      python
+      -c
+      chunks=[]
+      while True:
+          chunks.append(bytearray(8*1024*1024))
+      
+    State:          Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Fri, 01 Jan 2027 17:37:49 +0000
+      Finished:     Fri, 01 Jan 2027 17:37:50 +0000
+    Ready:          False
+    Restart Count:  0
+    Limits:
+      cpu:     200m
+      memory:  64Mi
+    Requests:
+      cpu:        50m
+      memory:     32Mi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-rq58s (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   False 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-rq58s:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  8s    default-scheduler  Successfully assigned qos-lab/oom-demo to fluency-control-plane
+  Normal  Pulled     8s    kubelet            spec.containers{app}: Container image "catalog-api:3.2.0" already present on machine and can be accessed by the pod
+  Normal  Created    8s    kubelet            spec.containers{app}: Container created
+  Normal  Started    8s    kubelet            spec.containers{app}: Container started
+[exit 0]
+
+===== cpu throttling =====
+
+$ kubectl apply -f cpu-throttle.yaml
+pod/cpu-throttle created
+[exit 0]
+
+$ kubectl wait -n qos-lab --for=condition=Ready pod/cpu-throttle --timeout=40s
+pod/cpu-throttle condition met
+[exit 0]
+
+$ kubectl get pod cpu-throttle -n qos-lab -o jsonpath=\{.spec.containers\[0\].resources\}
+{"limits":{"cpu":"100m","memory":"64Mi"},"requests":{"cpu":"50m","memory":"32Mi"}}[exit 0]
+
+
+$ kubectl exec -n qos-lab cpu-throttle -- cat /sys/fs/cgroup/cpu.stat
+usage_usec 657760
+user_usec 628460
+system_usec 29299
+nice_usec 0
+nr_periods 65
+nr_throttled 65
+throttled_usec 4214271
+nr_bursts 0
+burst_usec 0
+[exit 0]
+
+===== pod-level resources =====
+
+$ kubectl apply -f pod-level.yaml
+pod/pod-level created
+[exit 0]
+
+$ kubectl wait -n qos-lab --for=condition=Ready pod/pod-level --timeout=60s
+pod/pod-level condition met
+[exit 0]
+
+$ kubectl get pod pod-level -n qos-lab
+NAME        READY   STATUS    RESTARTS   AGE
+pod-level   2/2     Running   0          1s
+[exit 0]
+
+$ kubectl get pod pod-level -n qos-lab -o jsonpath=\{.spec.resources\}
+{"limits":{"cpu":"400m","memory":"256Mi"},"requests":{"cpu":"200m","memory":"128Mi"}}[exit 0]
+
+
+$ kubectl get pod pod-level -n qos-lab -o jsonpath=\{.status.qosClass\}
+Burstable[exit 0]
+
+
+$ kubectl get pod pod-level -n qos-lab -o jsonpath=\{.spec.containers\[\*\].name\}
+api worker[exit 0]
+
+
+===== pending insufficient memory =====
+
+$ kubectl apply -f too-large.yaml
+pod/too-large created
+[exit 0]
+
+$ kubectl get pod too-large -n qos-lab
+NAME        READY   STATUS    RESTARTS   AGE
+too-large   0/1     Pending   0          3s
+[exit 0]
+
+$ kubectl describe pod too-large -n qos-lab
+Name:             too-large
+Namespace:        qos-lab
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           <none>
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Containers:
+  app:
+    Image:      catalog-api:3.2.0
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      sleep
+      3600
+    Limits:
+      cpu:     100m
+      memory:  32Gi
+    Requests:
+      cpu:        100m
+      memory:     32Gi
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-9hdnx (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  kube-api-access-9hdnx:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Guaranteed
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  3s    default-scheduler  0/1 nodes are available: 1 Insufficient memory. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+[exit 0]
+
+===== limit below request =====
+
+$ kubectl apply -f limit-below-request.yaml
+The Pod "limit-below-request" is invalid: spec.containers[0].resources.requests: Invalid value: "128Mi": must be less than or equal to memory limit of 64Mi
+[exit 1]
+
+===== cleanup =====
+
+$ kubectl delete ns qos-lab --wait=true
+namespace "qos-lab" deleted
+[exit 0]
+
+$ kubectl get ns qos-lab --ignore-not-found
+[exit 0]
