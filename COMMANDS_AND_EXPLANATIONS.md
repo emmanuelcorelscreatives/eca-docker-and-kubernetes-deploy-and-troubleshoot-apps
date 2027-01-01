@@ -1722,3 +1722,131 @@ kubectl apply -f stage-09/lesson-50/allow-gateway.yaml
 ```
 
 After each restore, HTTPS returned 200. At the end, the Service selector was `app=catalog-api`, allow-dns selected `kube-dns`, catalog-routing used `sectionName: https`, the HTTPS listener referenced `catalog-tls`, and allow-gateway selected `envoy-gateway-system` and the proxy component.
+
+## Lesson 51 PersistentVolumes, PersistentVolumeClaims, StorageClasses and Access Modes
+
+Lesson 51 uses the fluency kind cluster. The default StorageClass is `standard`: provisioner `rancher.io/local-path`, reclaim policy Delete, volume binding mode WaitForFirstConsumer.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-51
+kubectl get storageclass
+# standard (default)   rancher.io/local-path   Delete   WaitForFirstConsumer
+kubectl get pods -n local-path-storage
+# local-path-provisioner Running
+kubectl apply -f namespace.yaml
+```
+
+### Dynamic claim waits for a consumer
+
+`dynamic-pvc.yaml` creates `catalog-data`: 1Gi, ReadWriteOnce, StorageClass `standard`. With WaitForFirstConsumer, the claim stays Pending until a Pod uses it.
+
+```bash
+kubectl apply -f dynamic-pvc.yaml
+kubectl get pvc -n storage-lab
+# catalog-data   Pending   standard
+kubectl describe pvc catalog-data -n storage-lab
+# Normal  WaitForFirstConsumer  waiting for first consumer to be created before binding
+kubectl get pv
+# No resources found
+```
+
+### Bind the claim, write data, and delete the Pod
+
+`dynamic-pod.yaml` creates `catalog-writer`, which mounts `catalog-data` at `/data`.
+
+```bash
+kubectl apply -f dynamic-pod.yaml
+kubectl get pvc,pv -n storage-lab
+# catalog-data Bound, 1Gi, RWO, reclaim Delete, standard
+kubectl get pod catalog-writer -n storage-lab -o wide
+# Running on fluency-control-plane
+kubectl exec -n storage-lab catalog-writer -- sh -c 'echo catalog-orders-v1 > /data/orders.txt && cat /data/orders.txt'
+# catalog-orders-v1
+kubectl delete pod catalog-writer -n storage-lab --wait=true
+kubectl get pvc catalog-data -n storage-lab
+# catalog-data stays Bound
+kubectl apply -f dynamic-pod.yaml
+kubectl exec -n storage-lab catalog-writer -- cat /data/orders.txt
+# catalog-orders-v1
+```
+
+The file is stored on the PersistentVolume, so deleting the Pod does not delete it.
+
+### Access modes
+
+ReadWriteOnce (RWO) mounts read-write on one node. ReadOnlyMany (ROX) mounts read-only on many nodes. ReadWriteMany (RWX) mounts read-write on many nodes. ReadWriteOncePod (RWOP) mounts read-write on one Pod.
+
+```bash
+kubectl apply -f rwx-pvc.yaml -f rox-pvc.yaml -f rwop-pvc.yaml
+kubectl get pvc -n storage-lab
+# shared-rwx, shared-rox and single-rwop stay Pending before a consumer
+kubectl apply -f access-mode-pods.yaml
+kubectl get pvc -n storage-lab
+# single-rwop Bound RWOP
+# shared-rwx Pending
+# shared-rox Pending
+kubectl describe pvc shared-rwx -n storage-lab
+kubectl describe pvc shared-rox -n storage-lab
+# ProvisioningFailed: NodePath only supports ReadWriteOnce and ReadWriteOncePod (1.22+) access modes
+```
+
+On this kind cluster, local-path supports RWO and RWOP. It does not support RWX or ROX.
+
+### Static PersistentVolume and claim
+
+`static-pv.yaml` creates `catalog-static-pv`: 1Gi, RWO, Retain, StorageClass `manual`, hostPath `/var/local/catalog-static`. `static-pvc.yaml` asks for the same class, size and access mode.
+
+```bash
+kubectl apply -f static-pv.yaml
+kubectl get pv catalog-static-pv
+# Available, Retain, manual
+kubectl apply -f static-pvc.yaml
+kubectl get pv,pvc -n storage-lab
+# catalog-static Bound to catalog-static-pv
+kubectl describe pv catalog-static-pv
+# Claim: storage-lab/catalog-static
+kubectl describe pvc catalog-static -n storage-lab
+# Volume: catalog-static-pv
+```
+
+No Pod is required, because the static volume already exists.
+
+### Reclaim policies
+
+```bash
+kubectl apply -f retain-sc.yaml
+kubectl get storageclass
+# local-path-retain   Retain   WaitForFirstConsumer
+# standard            Delete   WaitForFirstConsumer
+kubectl apply -f retain-pvc.yaml -f retain-pod.yaml
+kubectl exec -n storage-lab catalog-retain -- sh -c 'echo retain-me > /data/keep.txt && cat /data/keep.txt'
+# retain-me
+kubectl delete pod catalog-retain -n storage-lab --wait=true
+kubectl delete pvc catalog-retain -n storage-lab --wait=true
+kubectl get pv
+# retain volume Released, reclaim Retain
+kubectl delete pod catalog-writer -n storage-lab --wait=true
+kubectl delete pvc catalog-data -n storage-lab --wait=true
+kubectl get pv
+# the Delete volume for catalog-data is gone
+```
+
+Retain keeps the volume as Released after the claim is deleted. Delete removes the volume.
+
+### Pending claim with a missing StorageClass
+
+```bash
+kubectl apply -f pending-pvc.yaml -f pending-pod.yaml
+kubectl get pvc,pod -n storage-lab
+# catalog-missing-class Pending
+# catalog-pending Pending
+kubectl describe pvc catalog-missing-class -n storage-lab
+# ProvisioningFailed: storageclass.storage.k8s.io "fast-missing" not found
+kubectl describe pod catalog-pending -n storage-lab
+# FailedScheduling: pod has unbound immediate PersistentVolumeClaims
+kubectl get storageclass
+# local-path-retain and standard only
+```
+
+Read the claim events before changing the Pod. A Pending claim can be waiting for a consumer, requesting an unsupported access mode, or naming a StorageClass that does not exist.

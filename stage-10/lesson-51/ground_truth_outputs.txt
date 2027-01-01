@@ -1,0 +1,534 @@
+Lesson 51 ground truth
+Captured: 2027-01-01 15:53:53 UTC
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== storage class =====
+
+$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  21h
+[exit 0]
+
+$ kubectl get storageclass standard -o yaml
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"storage.k8s.io/v1","kind":"StorageClass","metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"},"name":"standard"},"provisioner":"rancher.io/local-path","reclaimPolicy":"Delete","volumeBindingMode":"WaitForFirstConsumer"}
+    storageclass.kubernetes.io/is-default-class: "true"
+  creationTimestamp: "2026-12-31T18:13:25Z"
+  name: standard
+  resourceVersion: "355"
+  uid: cc37f077-03e5-4bc9-a0cd-aa0144be9ddf
+provisioner: rancher.io/local-path
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+[exit 0]
+
+$ kubectl get pods -n local-path-storage
+NAME                                      READY   STATUS    RESTARTS   AGE
+local-path-provisioner-75f7fc7dc5-xmwd7   1/1     Running   0          21h
+[exit 0]
+
+===== namespace =====
+
+$ kubectl apply -f namespace.yaml
+namespace/storage-lab created
+[exit 0]
+
+===== dynamic pvc waits for a consumer =====
+
+$ kubectl apply -f dynamic-pvc.yaml
+persistentvolumeclaim/catalog-data created
+[exit 0]
+
+$ kubectl get pvc -n storage-lab
+NAME           STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+catalog-data   Pending                                      standard       <unset>                 3s
+[exit 0]
+
+$ kubectl describe pvc catalog-data -n storage-lab
+Name:          catalog-data
+Namespace:     storage-lab
+StorageClass:  standard
+Status:        Pending
+Volume:        
+Labels:        <none>
+Annotations:   <none>
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      
+Access Modes:  
+VolumeMode:    Filesystem
+Used By:       <none>
+Events:
+  Type    Reason                Age   From                         Message
+  ----    ------                ----  ----                         -------
+  Normal  WaitForFirstConsumer  3s    persistentvolume-controller  waiting for first consumer to be created before binding
+[exit 0]
+
+$ kubectl get pv
+No resources found
+[exit 0]
+
+===== dynamic pod binds the claim =====
+
+$ kubectl apply -f dynamic-pod.yaml
+pod/catalog-writer created
+[exit 0]
+
+pod/catalog-writer condition met
+$ kubectl get pvc,pv -n storage-lab
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/catalog-data   Bound    pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 10s
+
+NAME                                                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                      STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            Delete           Bound    storage-lab/catalog-data   standard       <unset>                          4s
+[exit 0]
+
+$ kubectl get pv -o wide
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                      STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE   VOLUMEMODE
+pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            Delete           Bound    storage-lab/catalog-data   standard       <unset>                          4s    Filesystem
+[exit 0]
+
+$ kubectl get pod catalog-writer -n storage-lab -o wide
+NAME             READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+catalog-writer   1/1     Running   0          7s    10.244.0.134   fluency-control-plane   <none>           <none>
+[exit 0]
+
+$ kubectl describe pvc catalog-data -n storage-lab
+Name:          catalog-data
+Namespace:     storage-lab
+StorageClass:  standard
+Status:        Bound
+Volume:        pvc-aeb284eb-9f42-41a5-9804-de6f9065752d
+Labels:        <none>
+Annotations:   pv.kubernetes.io/bind-completed: yes
+               pv.kubernetes.io/bound-by-controller: yes
+               volume.beta.kubernetes.io/storage-provisioner: rancher.io/local-path
+               volume.kubernetes.io/selected-node: fluency-control-plane
+               volume.kubernetes.io/storage-provisioner: rancher.io/local-path
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      1Gi
+Access Modes:  RWO
+VolumeMode:    Filesystem
+Used By:       catalog-writer
+Conditions:
+  Type     Status  LastProbeTime                     LastTransitionTime                Reason        Message
+  ----     ------  -----------------                 ------------------                ------        -------
+  Unused   False   Mon, 01 Jan 0001 00:00:00 +0000   Fri, 01 Jan 2027 15:54:00 +0000   PodUsingPVC   A pod is currently referencing this PVC
+Events:
+  Type    Reason                 Age              From                                                                                                Message
+  ----    ------                 ----             ----                                                                                                -------
+  Normal  WaitForFirstConsumer   10s              persistentvolume-controller                                                                         waiting for first consumer to be created before binding
+  Normal  ExternalProvisioning   7s (x2 over 7s)  persistentvolume-controller                                                                         Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+  Normal  Provisioning           7s               rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  External provisioner is provisioning volume for claim "storage-lab/catalog-data"
+  Normal  ProvisioningSucceeded  4s               rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  Successfully provisioned volume pvc-aeb284eb-9f42-41a5-9804-de6f9065752d
+[exit 0]
+
+===== write data and survive pod deletion =====
+
+$ kubectl exec -n storage-lab catalog-writer -- sh -c 'echo catalog-orders-v1 > /data/orders.txt && cat /data/orders.txt && df -h /data'
+catalog-orders-v1
+Filesystem                Size      Used Available Use% Mounted on
+/dev/vdc                127.4G     42.3G     85.1G  33% /data
+[exit 0]
+
+$ kubectl delete pod catalog-writer -n storage-lab --wait=true
+pod "catalog-writer" deleted from storage-lab namespace
+[exit 0]
+
+$ kubectl get pvc catalog-data -n storage-lab
+NAME           STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+catalog-data   Bound    pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 42s
+[exit 0]
+
+$ kubectl apply -f dynamic-pod.yaml
+pod/catalog-writer created
+[exit 0]
+
+pod/catalog-writer condition met
+$ kubectl exec -n storage-lab catalog-writer -- cat /data/orders.txt
+catalog-orders-v1
+[exit 0]
+
+===== access modes =====
+
+$ kubectl apply -f rwx-pvc.yaml -f rox-pvc.yaml -f rwop-pvc.yaml
+persistentvolumeclaim/shared-rwx created
+persistentvolumeclaim/shared-rox created
+persistentvolumeclaim/single-rwop created
+[exit 0]
+
+$ kubectl get pvc -n storage-lab
+NAME           STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+catalog-data   Bound     pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 46s
+shared-rox     Pending                                                                        standard       <unset>                 3s
+shared-rwx     Pending                                                                        standard       <unset>                 3s
+single-rwop    Pending                                                                        standard       <unset>                 3s
+[exit 0]
+
+$ kubectl apply -f access-mode-pods.yaml
+pod/use-rwx created
+pod/use-rox created
+pod/use-rwop created
+[exit 0]
+
+$ kubectl get pvc,pod -n storage-lab -o wide
+NAME                                 STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/catalog-data   Bound     pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 58s   Filesystem
+persistentvolumeclaim/shared-rox     Pending                                                                        standard       <unset>                 15s   Filesystem
+persistentvolumeclaim/shared-rwx     Pending                                                                        standard       <unset>                 15s   Filesystem
+persistentvolumeclaim/single-rwop    Bound     pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           standard       <unset>                 15s   Filesystem
+
+NAME                 READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE          READINESS GATES
+pod/catalog-writer   1/1     Running   0          16s   10.244.0.135   fluency-control-plane   <none>                  <none>
+pod/use-rox          0/1     Pending   0          12s   <none>         <none>                  fluency-control-plane   <none>
+pod/use-rwop         1/1     Running   0          12s   10.244.0.137   fluency-control-plane   <none>                  <none>
+pod/use-rwx          0/1     Pending   0          12s   <none>         <none>                  fluency-control-plane   <none>
+[exit 0]
+
+$ kubectl describe pvc shared-rwx -n storage-lab
+Name:          shared-rwx
+Namespace:     storage-lab
+StorageClass:  standard
+Status:        Pending
+Volume:        
+Labels:        <none>
+Annotations:   volume.beta.kubernetes.io/storage-provisioner: rancher.io/local-path
+               volume.kubernetes.io/selected-node: fluency-control-plane
+               volume.kubernetes.io/storage-provisioner: rancher.io/local-path
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      
+Access Modes:  
+VolumeMode:    Filesystem
+Used By:       use-rwx
+Events:
+  Type     Reason                Age                From                                                                                                Message
+  ----     ------                ----               ----                                                                                                -------
+  Normal   WaitForFirstConsumer  15s (x2 over 15s)  persistentvolume-controller                                                                         waiting for first consumer to be created before binding
+  Normal   ExternalProvisioning  12s (x2 over 12s)  persistentvolume-controller                                                                         Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+  Normal   Provisioning          12s                rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  External provisioner is provisioning volume for claim "storage-lab/shared-rwx"
+  Warning  ProvisioningFailed    12s                rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  failed to provision volume with StorageClass "standard": NodePath only supports ReadWriteOnce and ReadWriteOncePod (1.22+) access modes
+[exit 0]
+
+$ kubectl describe pvc shared-rox -n storage-lab
+Name:          shared-rox
+Namespace:     storage-lab
+StorageClass:  standard
+Status:        Pending
+Volume:        
+Labels:        <none>
+Annotations:   volume.beta.kubernetes.io/storage-provisioner: rancher.io/local-path
+               volume.kubernetes.io/selected-node: fluency-control-plane
+               volume.kubernetes.io/storage-provisioner: rancher.io/local-path
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      
+Access Modes:  
+VolumeMode:    Filesystem
+Used By:       use-rox
+Events:
+  Type     Reason                Age                From                                                                                                Message
+  ----     ------                ----               ----                                                                                                -------
+  Normal   WaitForFirstConsumer  15s (x2 over 15s)  persistentvolume-controller                                                                         waiting for first consumer to be created before binding
+  Normal   Provisioning          12s                rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  External provisioner is provisioning volume for claim "storage-lab/shared-rox"
+  Warning  ProvisioningFailed    12s                rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  failed to provision volume with StorageClass "standard": NodePath only supports ReadWriteOnce and ReadWriteOncePod (1.22+) access modes
+  Normal   ExternalProvisioning  0s (x3 over 12s)   persistentvolume-controller                                                                         Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+[exit 0]
+
+$ kubectl describe pvc single-rwop -n storage-lab
+Name:          single-rwop
+Namespace:     storage-lab
+StorageClass:  standard
+Status:        Bound
+Volume:        pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8
+Labels:        <none>
+Annotations:   pv.kubernetes.io/bind-completed: yes
+               pv.kubernetes.io/bound-by-controller: yes
+               volume.beta.kubernetes.io/storage-provisioner: rancher.io/local-path
+               volume.kubernetes.io/selected-node: fluency-control-plane
+               volume.kubernetes.io/storage-provisioner: rancher.io/local-path
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      1Gi
+Access Modes:  RWOP
+VolumeMode:    Filesystem
+Used By:       use-rwop
+Conditions:
+  Type     Status  LastProbeTime                     LastTransitionTime                Reason        Message
+  ----     ------  -----------------                 ------------------                ------        -------
+  Unused   False   Mon, 01 Jan 0001 00:00:00 +0000   Fri, 01 Jan 2027 15:54:43 +0000   PodUsingPVC   A pod is currently referencing this PVC
+Events:
+  Type    Reason                 Age                From                                                                                                Message
+  ----    ------                 ----               ----                                                                                                -------
+  Normal  WaitForFirstConsumer   15s (x2 over 15s)  persistentvolume-controller                                                                         waiting for first consumer to be created before binding
+  Normal  ExternalProvisioning   12s                persistentvolume-controller                                                                         Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+  Normal  Provisioning           12s                rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  External provisioner is provisioning volume for claim "storage-lab/single-rwop"
+  Normal  ProvisioningSucceeded  9s                 rancher.io/local-path_local-path-provisioner-75f7fc7dc5-xmwd7_48854290-041d-495d-9582-57ddf904e975  Successfully provisioned volume pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8
+[exit 0]
+
+===== static pv and pvc =====
+
+$ kubectl apply -f static-pv.yaml
+persistentvolume/catalog-static-pv created
+[exit 0]
+
+$ kubectl get pv catalog-static-pv
+NAME                CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS      CLAIM   STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+catalog-static-pv   1Gi        RWO            Retain           Available           manual         <unset>                          0s
+[exit 0]
+
+$ kubectl apply -f static-pvc.yaml
+persistentvolumeclaim/catalog-static created
+[exit 0]
+
+$ kubectl get pv,pvc -n storage-lab
+NAME                                                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                        STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/catalog-static-pv                          1Gi        RWO            Retain           Bound    storage-lab/catalog-static   manual         <unset>                          3s
+persistentvolume/pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           Delete           Bound    storage-lab/single-rwop      standard       <unset>                          12s
+persistentvolume/pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            Delete           Bound    storage-lab/catalog-data     standard       <unset>                          55s
+
+NAME                                   STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/catalog-data     Bound     pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 61s
+persistentvolumeclaim/catalog-static   Bound     catalog-static-pv                          1Gi        RWO            manual         <unset>                 3s
+persistentvolumeclaim/shared-rox       Pending                                                                        standard       <unset>                 18s
+persistentvolumeclaim/shared-rwx       Pending                                                                        standard       <unset>                 18s
+persistentvolumeclaim/single-rwop      Bound     pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           standard       <unset>                 18s
+[exit 0]
+
+$ kubectl describe pv catalog-static-pv
+Name:            catalog-static-pv
+Labels:          <none>
+Annotations:     pv.kubernetes.io/bound-by-controller: yes
+Finalizers:      [kubernetes.io/pv-protection]
+StorageClass:    manual
+Status:          Bound
+Claim:           storage-lab/catalog-static
+Reclaim Policy:  Retain
+Access Modes:    RWO
+VolumeMode:      Filesystem
+Capacity:        1Gi
+Node Affinity:   <none>
+Message:         
+Source:
+    Type:          HostPath (bare host directory volume)
+    Path:          /var/local/catalog-static
+    HostPathType:  DirectoryOrCreate
+Events:            <none>
+[exit 0]
+
+$ kubectl describe pvc catalog-static -n storage-lab
+Name:          catalog-static
+Namespace:     storage-lab
+StorageClass:  manual
+Status:        Bound
+Volume:        catalog-static-pv
+Labels:        <none>
+Annotations:   pv.kubernetes.io/bind-completed: yes
+               pv.kubernetes.io/bound-by-controller: yes
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      1Gi
+Access Modes:  RWO
+VolumeMode:    Filesystem
+Used By:       <none>
+Conditions:
+  Type     Status  LastProbeTime                     LastTransitionTime                Reason           Message
+  ----     ------  -----------------                 ------------------                ------           -------
+  Unused   True    Mon, 01 Jan 0001 00:00:00 +0000   Fri, 01 Jan 2027 15:54:52 +0000   NoPodsUsingPVC   No pods are currently referencing this PVC
+Events:    <none>
+[exit 0]
+
+===== reclaim retain =====
+
+$ kubectl apply -f retain-sc.yaml
+storageclass.storage.k8s.io/local-path-retain created
+[exit 0]
+
+$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path-retain    rancher.io/local-path   Retain          WaitForFirstConsumer   false                  0s
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  21h
+[exit 0]
+
+$ kubectl apply -f retain-pvc.yaml -f retain-pod.yaml
+persistentvolumeclaim/catalog-retain created
+pod/catalog-retain created
+[exit 0]
+
+pod/catalog-retain condition met
+$ kubectl get pvc catalog-retain -n storage-lab -o wide
+NAME             STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS        VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+catalog-retain   Bound    pvc-ddd9f07a-a0cc-43b8-8599-a2e73a93d5f6   1Gi        RWO            local-path-retain   <unset>                 5s    Filesystem
+[exit 0]
+
+$ kubectl exec -n storage-lab catalog-retain -- sh -c 'echo retain-me > /data/keep.txt && cat /data/keep.txt'
+retain-me
+[exit 0]
+
+$ kubectl delete pod catalog-retain -n storage-lab --wait=true
+pod "catalog-retain" deleted from storage-lab namespace
+[exit 0]
+
+$ kubectl delete pvc catalog-retain -n storage-lab --wait=true
+persistentvolumeclaim "catalog-retain" deleted from storage-lab namespace
+[exit 0]
+
+$ kubectl get pv
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS     CLAIM                        STORAGECLASS        VOLUMEATTRIBUTESCLASS   REASON   AGE
+catalog-static-pv                          1Gi        RWO            Retain           Bound      storage-lab/catalog-static   manual              <unset>                          43s
+pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           Delete           Bound      storage-lab/single-rwop      standard            <unset>                          52s
+pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            Delete           Bound      storage-lab/catalog-data     standard            <unset>                          95s
+pvc-ddd9f07a-a0cc-43b8-8599-a2e73a93d5f6   1Gi        RWO            Retain           Released   storage-lab/catalog-retain   local-path-retain   <unset>                          36s
+[exit 0]
+
+$ kubectl get pvc -n storage-lab
+NAME             STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+catalog-data     Bound     pvc-aeb284eb-9f42-41a5-9804-de6f9065752d   1Gi        RWO            standard       <unset>                 101s
+catalog-static   Bound     catalog-static-pv                          1Gi        RWO            manual         <unset>                 43s
+shared-rox       Pending                                                                        standard       <unset>                 58s
+shared-rwx       Pending                                                                        standard       <unset>                 58s
+single-rwop      Bound     pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           standard       <unset>                 58s
+[exit 0]
+
+===== delete reclaim of dynamic claim =====
+
+$ kubectl delete pod catalog-writer -n storage-lab --wait=true
+pod "catalog-writer" deleted from storage-lab namespace
+[exit 0]
+
+$ kubectl delete pvc catalog-data -n storage-lab --wait=true
+persistentvolumeclaim "catalog-data" deleted from storage-lab namespace
+[exit 0]
+
+$ kubectl get pv
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS     CLAIM                        STORAGECLASS        VOLUMEATTRIBUTESCLASS   REASON   AGE
+catalog-static-pv                          1Gi        RWO            Retain           Bound      storage-lab/catalog-static   manual              <unset>                          83s
+pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           Delete           Bound      storage-lab/single-rwop      standard            <unset>                          92s
+pvc-ddd9f07a-a0cc-43b8-8599-a2e73a93d5f6   1Gi        RWO            Retain           Released   storage-lab/catalog-retain   local-path-retain   <unset>                          76s
+[exit 0]
+
+$ kubectl get pvc -n storage-lab
+NAME             STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+catalog-static   Bound     catalog-static-pv                          1Gi        RWO            manual         <unset>                 83s
+shared-rox       Pending                                                                        standard       <unset>                 98s
+shared-rwx       Pending                                                                        standard       <unset>                 98s
+single-rwop      Bound     pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           standard       <unset>                 98s
+[exit 0]
+
+===== pending pvc missing storage class =====
+
+$ kubectl apply -f pending-pvc.yaml -f pending-pod.yaml
+persistentvolumeclaim/catalog-missing-class created
+pod/catalog-pending created
+[exit 0]
+
+$ kubectl get pvc,pod -n storage-lab
+NAME                                          STATUS    VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/catalog-missing-class   Pending                                                                        fast-missing   <unset>                 4s
+persistentvolumeclaim/catalog-static          Bound     catalog-static-pv                          1Gi        RWO            manual         <unset>                 87s
+persistentvolumeclaim/shared-rox              Pending                                                                        standard       <unset>                 102s
+persistentvolumeclaim/shared-rwx              Pending                                                                        standard       <unset>                 102s
+persistentvolumeclaim/single-rwop             Bound     pvc-327ab035-fd89-4186-9e14-6e0e6ecf36b8   1Gi        RWOP           standard       <unset>                 102s
+
+NAME                  READY   STATUS    RESTARTS   AGE
+pod/catalog-pending   0/1     Pending   0          4s
+pod/use-rox           0/1     Pending   0          99s
+pod/use-rwop          1/1     Running   0          99s
+pod/use-rwx           0/1     Pending   0          99s
+[exit 0]
+
+$ kubectl describe pvc catalog-missing-class -n storage-lab
+Name:          catalog-missing-class
+Namespace:     storage-lab
+StorageClass:  fast-missing
+Status:        Pending
+Volume:        
+Labels:        <none>
+Annotations:   <none>
+Finalizers:    [kubernetes.io/pvc-protection]
+Capacity:      
+Access Modes:  
+VolumeMode:    Filesystem
+Used By:       catalog-pending
+Events:
+  Type     Reason              Age   From                         Message
+  ----     ------              ----  ----                         -------
+  Warning  ProvisioningFailed  4s    persistentvolume-controller  storageclass.storage.k8s.io "fast-missing" not found
+[exit 0]
+
+$ kubectl describe pod catalog-pending -n storage-lab
+Name:             catalog-pending
+Namespace:        storage-lab
+Priority:         0
+Service Account:  default
+Node:             <none>
+Labels:           <none>
+Annotations:      <none>
+Status:           Pending
+IP:               
+IPs:              <none>
+Containers:
+  catalog:
+    Image:      catalog-api:3.2.0
+    Port:       <none>
+    Host Port:  <none>
+    Command:
+      sleep
+      3600
+    Environment:  <none>
+    Mounts:
+      /data from data (rw)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-js85t (ro)
+Conditions:
+  Type           Status
+  PodScheduled   False 
+Volumes:
+  data:
+    Type:       PersistentVolumeClaim (a reference to a PersistentVolumeClaim in the same namespace)
+    ClaimName:  catalog-missing-class
+    ReadOnly:   false
+  kube-api-access-js85t:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   BestEffort
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  4s    default-scheduler  0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found
+[exit 0]
+
+$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path-retain    rancher.io/local-path   Retain          WaitForFirstConsumer   false                  83s
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  21h
+[exit 0]
+
+===== cleanup =====
+
+$ kubectl delete ns storage-lab --wait=true
+namespace "storage-lab" deleted
+[exit 0]
+
+$ kubectl delete pv catalog-static-pv --ignore-not-found --wait=true
+persistentvolume "catalog-static-pv" deleted
+[exit 0]
+
+$ kubectl delete sc local-path-retain --ignore-not-found
+storageclass.storage.k8s.io "local-path-retain" deleted
+[exit 0]
+
+$ kubectl get pv
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS     CLAIM                        STORAGECLASS        VOLUMEATTRIBUTESCLASS   REASON   AGE
+pvc-ddd9f07a-a0cc-43b8-8599-a2e73a93d5f6   1Gi        RWO            Retain           Released   storage-lab/catalog-retain   local-path-retain   <unset>                          2m8s
+[exit 0]
+
+$ kubectl get pvc -A
+No resources found
+[exit 0]
+
+DONE
