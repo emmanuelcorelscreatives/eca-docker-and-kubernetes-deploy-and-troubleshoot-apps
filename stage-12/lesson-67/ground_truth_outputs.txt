@@ -1,0 +1,51 @@
+Lesson 67 ground truth after containerd 2.4.4 switch
+Official compatibility: Kubernetes v1.35 release notes say v1.35 is the last release to support containerd v1.X. Course version is Kubernetes 1.38.0.
+===== runtime install proof from recording state =====
+total 213M
+-rw-r--r-- 1 1000 1000  35M Jan  2 08:22 containerd-2.4.4-linux-amd64.tar.gz
+-rw-r--r-- 1 1000 1000 1.3K Jan  2 08:22 containerd.service
+-rwxr-xr-x 1 1000 1000  57M Jan  2 07:28 kubeadm
+-rwxr-xr-x 1 1000 1000  59M Jan  2 07:28 kubectl
+-rwxr-xr-x 1 1000 1000  56M Jan  2 07:28 kubelet
+-rw-r--r-- 1 1000 1000 8.1M Jan  2 08:22 runc.amd64
+containerd github.com/containerd/containerd/v2 v2.4.4 575b6ec1f834632945ce544c157809932e75af95
+runc version 1.6.1
+commit: v1.6.1-0-g37b7bd4e
+spec: 1.3.0
+go: go1.26.12
+libseccomp: 2.6.2
+libpathrs: 0.2.7
+active
+enabled
+            SystemdCgroup = true
+===== kubeadm init proof =====
+[bootstrap-token] Creating the "cluster-info" ConfigMap in the "kube-public" namespace
+[kubelet-finalize] Updating "/etc/kubernetes/kubelet.conf" to point to a rotatable kubelet client certificate and key
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+
+To start using your cluster, you need to run the following as a regular user:
+
+  mkdir -p $HOME/.kube
+  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+  sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Alternatively, if you are the root user, you can run:
+
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+
+You should now deploy a pod network to the cluster.
+Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+  https://kubernetes.io/docs/concepts/cluster-administration/addons/
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join 172.17.0.2:6443 --token aiidkl.3uq2iouc6bd5z7bj \
+	--discovery-token-ca-cert-hash sha256:b5947f408fe37de918518e5671d366feae2cf651d9b0f57483f2736996d1ea3c 
+===== ready proof =====
+NAME         STATUS   ROLES           AGE    VERSION
+kubeadm-cp   Ready    control-plane   104s   v1.38.0
+containerd github.com/containerd/containerd/v2 v2.4.4 575b6ec1f834632945ce544c157809932e75af95
+runc version 1.6.1
