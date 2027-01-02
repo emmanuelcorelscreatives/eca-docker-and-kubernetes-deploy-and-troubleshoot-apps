@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-operator
+  namespace: crd-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-operator
+  template:
+    metadata:
+      labels:
+        app: catalog-operator
+    spec:
+      serviceAccountName: catalog-operator
+      containers:
+        - name: catalog-operator
+          image: catalog-api:3.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "/operator/catalog_operator.py"]
+          volumeMounts:
+            - name: operator
+              mountPath: /operator
+      volumes:
+        - name: operator
+          configMap:
+            name: catalog-operator

@@ -1,0 +1,8 @@
+apiVersion: academy.emmanuelcorels.com/v1
+kind: CatalogApp
+metadata:
+  name: catalog
+  namespace: crd-lab
+spec:
+  image: catalog-api:3.1.0
+  replicas: 2

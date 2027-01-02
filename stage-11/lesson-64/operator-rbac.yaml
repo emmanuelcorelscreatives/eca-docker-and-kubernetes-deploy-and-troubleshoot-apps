@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: catalog-operator
+  namespace: crd-lab
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: catalog-operator
+  namespace: crd-lab
+rules:
+  - apiGroups: ["academy.emmanuelcorels.com"]
+    resources: ["catalogapps", "catalogapps/status"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: catalog-operator
+  namespace: crd-lab
+subjects:
+  - kind: ServiceAccount
+    name: catalog-operator
+    namespace: crd-lab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: catalog-operator

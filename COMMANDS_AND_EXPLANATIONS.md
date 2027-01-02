@@ -3024,3 +3024,102 @@ helm show chart ./catalog-0.1.0.tgz
 ```
 
 The archive name uses the chart name and the chart version 0.1.0. Packaging stores the chart files. It does not install anything.
+
+## Lesson 64 CRDs and Operators: Extend the Kubernetes API and Install an Operator
+
+Lesson 64 uses the fluency kind cluster and /tmp/l31-kubeconfig. Namespace crd-lab. The manifests are in stage-11/lesson-64.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-11/lesson-64
+ls -la
+kubectl get crd
+kubectl get crd certificates.cert-manager.io -o jsonpath='{.spec.group} {.spec.scope} {.spec.names.kind} {.spec.versions[0].name}'; echo
+# cert-manager.io Namespaced Certificate v1
+kubectl api-resources --api-group=cert-manager.io
+# certificates, certificaterequests, and issuers are namespaced; clusterissuers is not
+```
+
+A CustomResourceDefinition adds a kind that the cluster did not ship with. cert-manager already installed its own definitions, so the list includes certificates.cert-manager.io.
+
+### Define the CatalogApp CRD
+
+```bash
+nl -ba catalogapp-crd.yaml
+kubectl apply -f catalogapp-crd.yaml
+# customresourcedefinition.apiextensions.k8s.io/catalogapps.academy.emmanuelcorels.com created
+kubectl get crd catalogapps.academy.emmanuelcorels.com
+# Namespaced v1(storage)
+kubectl api-resources --api-group=academy.emmanuelcorels.com
+# catalogapps capp academy.emmanuelcorels.com/v1 true CatalogApp
+```
+
+The metadata name is the plural, a dot, and the group. The schema requires spec.image, a string, and spec.replicas, an integer with a minimum of 1. The status subresource lets a controller write observedReplicas without changing spec. The printer columns show Image, Replicas, and Observed.
+
+### Create a CatalogApp and reject a missing field
+
+```bash
+kubectl apply -f namespace.yaml
+# namespace/crd-lab created
+nl -ba catalogapp.yaml
+# image catalog-api:3.1.0, replicas 1
+kubectl apply -f catalogapp.yaml
+# catalogapp.academy.emmanuelcorels.com/catalog created
+kubectl get catalogapps -n crd-lab
+# catalog catalog-api:3.1.0 1, Observed empty
+kubectl apply -f catalogapp-invalid.yaml
+# The CatalogApp "catalog-invalid" is invalid: spec.replicas: Required value
+```
+
+The custom resource is stored, but Observed is empty because no controller has written status. A CatalogApp without replicas is rejected by the schema on the CustomResourceDefinition.
+
+### Install the catalog operator
+
+```bash
+nl -ba operator-rbac.yaml
+kubectl apply -f operator-rbac.yaml
+# serviceaccount, role, and rolebinding catalog-operator created
+kubectl create configmap catalog-operator -n crd-lab --from-file=catalog_operator.py=catalog_operator.py --dry-run=client -o yaml | kubectl apply -f -
+nl -ba operator-deploy.yaml
+kubectl apply -f operator-deploy.yaml
+kubectl rollout status deployment/catalog-operator -n crd-lab --timeout=90s
+kubectl logs -n crd-lab deploy/catalog-operator --tail=20
+# created deployment catalogapp-catalog replicas 1 image catalog-api:3.1.0 status 201
+# status catalog observedReplicas 0 status 200
+# status catalog observedReplicas 1 status 200
+kubectl get deploy,pods,catalogapps -n crd-lab
+# catalog-operator 1/1, catalogapp-catalog 1/1, CatalogApp replicas 1 observed 1
+```
+
+The Role can read and update catalogapps and catalogapps/status, and it can create and update Deployments. The operator watches CatalogApps, creates Deployment catalogapp-catalog, and writes observedReplicas from ready replicas.
+
+### Change the CatalogApp and watch the operator reconcile
+
+```bash
+nl -ba catalogapp-scale.yaml
+# replicas: 2
+kubectl apply -f catalogapp-scale.yaml
+# catalogapp.academy.emmanuelcorels.com/catalog configured
+kubectl get deploy,pods,catalogapps -n crd-lab
+# catalogapp-catalog 2/2, CatalogApp replicas 2 observed 2
+kubectl logs -n crd-lab deploy/catalog-operator --tail=20
+# updated deployment catalogapp-catalog replicas 2 image catalog-api:3.1.0 status 200
+# status catalog observedReplicas 2 status 200
+```
+
+The custom resource changed first. The operator then updated the Deployment and wrote the observed count back to status.
+
+### Read cert-manager as a production operator
+
+```bash
+kubectl get deploy,pods -n cert-manager
+# cert-manager, cert-manager-cainjector, and cert-manager-webhook 1/1
+kubectl get crd | grep cert-manager
+# six definitions: certificaterequests, certificates, challenges, clusterissuers, issuers, orders
+kubectl get certificate catalog-ca -n cert-manager
+# catalog-ca True catalog-ca
+kubectl get clusterissuer
+# catalog-ca True, selfsigned True
+```
+
+cert-manager watches Certificate objects and writes the Secret and the Ready condition, the same pattern as the catalog operator writing a Deployment and observedReplicas.

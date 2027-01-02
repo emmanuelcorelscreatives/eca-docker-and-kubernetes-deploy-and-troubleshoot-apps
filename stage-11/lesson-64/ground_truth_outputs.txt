@@ -1,0 +1,436 @@
+Lesson 64 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== ls -la =====
+
+$ ls -la
+total 44
+drwxr-xr-x 3 box box 4096 Jan  2 04:20 .
+drwxr-xr-x 6 box box 4096 Jan  2 04:21 ..
+drwxr-xr-x 2 box box 4096 Jan  2 04:20 __pycache__
+-rw-r--r-- 1 box box 4095 Jan  2 04:20 catalog_operator.py
+-rw-r--r-- 1 box box 1196 Jan  2 04:20 catalogapp-crd.yaml
+-rw-r--r-- 1 box box  147 Jan  2 04:20 catalogapp-invalid.yaml
+-rw-r--r-- 1 box box  153 Jan  2 04:20 catalogapp-scale.yaml
+-rw-r--r-- 1 box box  153 Jan  2 04:20 catalogapp.yaml
+-rw-r--r-- 1 box box   57 Jan  2 04:20 namespace.yaml
+-rw-r--r-- 1 box box  667 Jan  2 04:20 operator-deploy.yaml
+-rw-r--r-- 1 box box  774 Jan  2 04:20 operator-rbac.yaml
+
+
+[exit 0]
+
+===== kubectl get crd =====
+
+$ kubectl get crd
+NAME                                           SCOPE        VERSIONS              CREATED AT
+backendtlspolicies.gateway.networking.k8s.io   Namespaced   v1(storage)           2027-01-01T08:40:43Z
+certificaterequests.cert-manager.io            Namespaced   v1(storage)           2027-01-01T12:46:58Z
+certificates.cert-manager.io                   Namespaced   v1(storage)           2027-01-01T12:46:58Z
+challenges.acme.cert-manager.io                Namespaced   v1(storage)           2027-01-01T12:46:58Z
+clusterissuers.cert-manager.io                 Cluster      v1(storage)           2027-01-01T12:46:58Z
+gatewayclasses.gateway.networking.k8s.io       Cluster      v1(storage),v1beta1   2027-01-01T08:40:44Z
+gateways.gateway.networking.k8s.io             Namespaced   v1(storage),v1beta1   2027-01-01T08:40:44Z
+grpcroutes.gateway.networking.k8s.io           Namespaced   v1(storage)           2027-01-01T08:40:44Z
+httproutes.gateway.networking.k8s.io           Namespaced   v1(storage),v1beta1   2027-01-01T08:40:44Z
+issuers.cert-manager.io                        Namespaced   v1(storage)           2027-01-01T12:46:58Z
+listenersets.gateway.networking.k8s.io         Namespaced   v1(storage)           2027-01-01T08:40:44Z
+orders.acme.cert-manager.io                    Namespaced   v1(storage)           2027-01-01T12:46:58Z
+referencegrants.gateway.networking.k8s.io      Namespaced   v1,v1beta1(storage)   2027-01-01T08:40:44Z
+tcproutes.gateway.networking.k8s.io            Namespaced   v1(storage)           2027-01-01T08:40:44Z
+tlsroutes.gateway.networking.k8s.io            Namespaced   v1(storage)           2027-01-01T08:40:44Z
+udproutes.gateway.networking.k8s.io            Namespaced   v1(storage)           2027-01-01T08:40:44Z
+
+
+[exit 0]
+
+===== kubectl get crd certificates.cert-manager.io -o jsonpath='{.spec.group} {.spec.scope} {.spec.names.kind} {.spec.versions[0].name}'; echo =====
+
+$ kubectl get crd certificates.cert-manager.io -o jsonpath='{.spec.group} {.spec.scope} {.spec.names.kind} {.spec.versions[0].name}'; echo
+cert-manager.io Namespaced Certificate v1
+
+
+[exit 0]
+
+===== kubectl api-resources --api-group=cert-manager.io =====
+
+$ kubectl api-resources --api-group=cert-manager.io
+NAME                  SHORTNAMES   APIVERSION           NAMESPACED   KIND
+certificaterequests   cr,crs       cert-manager.io/v1   true         CertificateRequest
+certificates          cert,certs   cert-manager.io/v1   true         Certificate
+clusterissuers        ciss         cert-manager.io/v1   false        ClusterIssuer
+issuers               iss          cert-manager.io/v1   true         Issuer
+
+
+[exit 0]
+
+===== nl -ba catalogapp-crd.yaml =====
+
+$ nl -ba catalogapp-crd.yaml
+     1	apiVersion: apiextensions.k8s.io/v1
+     2	kind: CustomResourceDefinition
+     3	metadata:
+     4	  name: catalogapps.academy.emmanuelcorels.com
+     5	spec:
+     6	  group: academy.emmanuelcorels.com
+     7	  scope: Namespaced
+     8	  names:
+     9	    plural: catalogapps
+    10	    singular: catalogapp
+    11	    kind: CatalogApp
+    12	    shortNames:
+    13	      - capp
+    14	  versions:
+    15	    - name: v1
+    16	      served: true
+    17	      storage: true
+    18	      schema:
+    19	        openAPIV3Schema:
+    20	          type: object
+    21	          properties:
+    22	            spec:
+    23	              type: object
+    24	              required:
+    25	                - image
+    26	                - replicas
+    27	              properties:
+    28	                image:
+    29	                  type: string
+    30	                replicas:
+    31	                  type: integer
+    32	                  minimum: 1
+    33	            status:
+    34	              type: object
+    35	              properties:
+    36	                observedReplicas:
+    37	                  type: integer
+    38	      subresources:
+    39	        status: {}
+    40	      additionalPrinterColumns:
+    41	        - name: Image
+    42	          type: string
+    43	          jsonPath: .spec.image
+    44	        - name: Replicas
+    45	          type: integer
+    46	          jsonPath: .spec.replicas
+    47	        - name: Observed
+    48	          type: integer
+    49	          jsonPath: .status.observedReplicas
+
+
+[exit 0]
+
+===== kubectl apply -f catalogapp-crd.yaml =====
+
+$ kubectl apply -f catalogapp-crd.yaml
+customresourcedefinition.apiextensions.k8s.io/catalogapps.academy.emmanuelcorels.com created
+
+
+[exit 0]
+
+===== kubectl get crd catalogapps.academy.emmanuelcorels.com =====
+
+$ kubectl get crd catalogapps.academy.emmanuelcorels.com
+NAME                                     SCOPE        VERSIONS      CREATED AT
+catalogapps.academy.emmanuelcorels.com   Namespaced   v1(storage)   2027-01-02T04:21:53Z
+
+
+[exit 0]
+
+===== kubectl api-resources --api-group=academy.emmanuelcorels.com =====
+
+$ kubectl api-resources --api-group=academy.emmanuelcorels.com
+NAME          SHORTNAMES   APIVERSION                      NAMESPACED   KIND
+catalogapps   capp         academy.emmanuelcorels.com/v1   true         CatalogApp
+
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/crd-lab created
+
+
+[exit 0]
+
+===== nl -ba catalogapp.yaml =====
+
+$ nl -ba catalogapp.yaml
+     1	apiVersion: academy.emmanuelcorels.com/v1
+     2	kind: CatalogApp
+     3	metadata:
+     4	  name: catalog
+     5	  namespace: crd-lab
+     6	spec:
+     7	  image: catalog-api:3.1.0
+     8	  replicas: 1
+
+
+[exit 0]
+
+===== kubectl apply -f catalogapp.yaml =====
+
+$ kubectl apply -f catalogapp.yaml
+catalogapp.academy.emmanuelcorels.com/catalog created
+
+
+[exit 0]
+
+===== kubectl get catalogapps -n crd-lab =====
+
+$ kubectl get catalogapps -n crd-lab
+NAME      IMAGE               REPLICAS   OBSERVED
+catalog   catalog-api:3.1.0   1
+
+
+[exit 0]
+
+===== kubectl apply -f catalogapp-invalid.yaml =====
+
+$ kubectl apply -f catalogapp-invalid.yaml
+
+The CatalogApp "catalog-invalid" is invalid: spec.replicas: Required value
+
+[exit 1]
+
+===== nl -ba operator-rbac.yaml =====
+
+$ nl -ba operator-rbac.yaml
+     1	apiVersion: v1
+     2	kind: ServiceAccount
+     3	metadata:
+     4	  name: catalog-operator
+     5	  namespace: crd-lab
+     6	---
+     7	apiVersion: rbac.authorization.k8s.io/v1
+     8	kind: Role
+     9	metadata:
+    10	  name: catalog-operator
+    11	  namespace: crd-lab
+    12	rules:
+    13	  - apiGroups: ["academy.emmanuelcorels.com"]
+    14	    resources: ["catalogapps", "catalogapps/status"]
+    15	    verbs: ["get", "list", "watch", "patch", "update"]
+    16	  - apiGroups: ["apps"]
+    17	    resources: ["deployments"]
+    18	    verbs: ["get", "list", "watch", "create", "patch", "update"]
+    19	---
+    20	apiVersion: rbac.authorization.k8s.io/v1
+    21	kind: RoleBinding
+    22	metadata:
+    23	  name: catalog-operator
+    24	  namespace: crd-lab
+    25	subjects:
+    26	  - kind: ServiceAccount
+    27	    name: catalog-operator
+    28	    namespace: crd-lab
+    29	roleRef:
+    30	  apiGroup: rbac.authorization.k8s.io
+    31	  kind: Role
+    32	  name: catalog-operator
+
+
+[exit 0]
+
+===== kubectl apply -f operator-rbac.yaml =====
+
+$ kubectl apply -f operator-rbac.yaml
+serviceaccount/catalog-operator created
+role.rbac.authorization.k8s.io/catalog-operator created
+rolebinding.rbac.authorization.k8s.io/catalog-operator created
+
+
+[exit 0]
+
+===== kubectl create configmap catalog-operator -n crd-lab --from-file=catalog_operator.py=catalog_operator.py --dry-run=client -o yaml | kubectl apply -f - =====
+
+$ kubectl create configmap catalog-operator -n crd-lab --from-file=catalog_operator.py=catalog_operator.py --dry-run=client -o yaml | kubectl apply -f -
+configmap/catalog-operator created
+
+
+[exit 0]
+
+===== nl -ba operator-deploy.yaml =====
+
+$ nl -ba operator-deploy.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-operator
+     5	  namespace: crd-lab
+     6	spec:
+     7	  replicas: 1
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-operator
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-operator
+    15	    spec:
+    16	      serviceAccountName: catalog-operator
+    17	      containers:
+    18	        - name: catalog-operator
+    19	          image: catalog-api:3.1.0
+    20	          imagePullPolicy: IfNotPresent
+    21	          command: ["python3", "/operator/catalog_operator.py"]
+    22	          volumeMounts:
+    23	            - name: operator
+    24	              mountPath: /operator
+    25	      volumes:
+    26	        - name: operator
+    27	          configMap:
+    28	            name: catalog-operator
+
+
+[exit 0]
+
+===== kubectl apply -f operator-deploy.yaml =====
+
+$ kubectl apply -f operator-deploy.yaml
+deployment.apps/catalog-operator created
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-operator -n crd-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-operator -n crd-lab --timeout=90s
+Waiting for deployment "catalog-operator" rollout to finish: 0 of 1 updated replicas are available...
+deployment "catalog-operator" successfully rolled out
+
+
+[exit 0]
+
+===== sleep 6 =====
+
+$ sleep 6
+
+
+
+[exit 0]
+
+===== kubectl logs -n crd-lab deploy/catalog-operator --tail=20 =====
+
+$ kubectl logs -n crd-lab deploy/catalog-operator --tail=20
+catalog-operator watching catalogapps in crd-lab
+created deployment catalogapp-catalog replicas 1 image catalog-api:3.1.0 status 201
+status catalog observedReplicas 0 status 200
+status catalog observedReplicas 1 status 200
+
+
+[exit 0]
+
+===== kubectl get deploy,pods,catalogapps -n crd-lab =====
+
+$ kubectl get deploy,pods,catalogapps -n crd-lab
+NAME                                 READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog-operator     1/1     1            1           6s
+deployment.apps/catalogapp-catalog   1/1     1            1           5s
+
+NAME                                      READY   STATUS    RESTARTS   AGE
+pod/catalog-operator-5694db8494-mpj2j     1/1     Running   0          6s
+pod/catalogapp-catalog-79655f975f-bvrpb   1/1     Running   0          5s
+
+NAME                                            IMAGE               REPLICAS   OBSERVED
+catalogapp.academy.emmanuelcorels.com/catalog   catalog-api:3.1.0   1          1
+
+
+[exit 0]
+
+===== kubectl apply -f catalogapp-scale.yaml =====
+
+$ kubectl apply -f catalogapp-scale.yaml
+catalogapp.academy.emmanuelcorels.com/catalog configured
+
+
+[exit 0]
+
+===== sleep 8 =====
+
+$ sleep 8
+
+
+
+[exit 0]
+
+===== kubectl get deploy,pods,catalogapps -n crd-lab =====
+
+$ kubectl get deploy,pods,catalogapps -n crd-lab
+NAME                                 READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog-operator     1/1     1            1           15s
+deployment.apps/catalogapp-catalog   2/2     2            2           14s
+
+NAME                                      READY   STATUS    RESTARTS   AGE
+pod/catalog-operator-5694db8494-mpj2j     1/1     Running   0          15s
+pod/catalogapp-catalog-79655f975f-58xmx   1/1     Running   0          8s
+pod/catalogapp-catalog-79655f975f-bvrpb   1/1     Running   0          14s
+
+NAME                                            IMAGE               REPLICAS   OBSERVED
+catalogapp.academy.emmanuelcorels.com/catalog   catalog-api:3.1.0   2          2
+
+
+[exit 0]
+
+===== kubectl logs -n crd-lab deploy/catalog-operator --tail=20 =====
+
+$ kubectl logs -n crd-lab deploy/catalog-operator --tail=20
+catalog-operator watching catalogapps in crd-lab
+created deployment catalogapp-catalog replicas 1 image catalog-api:3.1.0 status 201
+status catalog observedReplicas 0 status 200
+status catalog observedReplicas 1 status 200
+updated deployment catalogapp-catalog replicas 2 image catalog-api:3.1.0 status 200
+status catalog observedReplicas 2 status 200
+
+
+[exit 0]
+
+===== kubectl get deploy,pods -n cert-manager =====
+
+$ kubectl get deploy,pods -n cert-manager
+NAME                                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/cert-manager              1/1     1            1           15h
+deployment.apps/cert-manager-cainjector   1/1     1            1           15h
+deployment.apps/cert-manager-webhook      1/1     1            1           15h
+
+NAME                                           READY   STATUS    RESTARTS        AGE
+pod/cert-manager-66fb7cc84d-gnf9f              1/1     Running   5 (6h29m ago)   15h
+pod/cert-manager-cainjector-7d97b8d879-wmfrd   1/1     Running   5 (6h29m ago)   15h
+pod/cert-manager-webhook-7d46b4ff76-6fxvl      1/1     Running   9 (5h56m ago)   15h
+
+
+[exit 0]
+
+===== kubectl get crd | grep cert-manager =====
+
+$ kubectl get crd | grep cert-manager
+certificaterequests.cert-manager.io            Namespaced   v1(storage)           2027-01-01T12:46:58Z
+certificates.cert-manager.io                   Namespaced   v1(storage)           2027-01-01T12:46:58Z
+challenges.acme.cert-manager.io                Namespaced   v1(storage)           2027-01-01T12:46:58Z
+clusterissuers.cert-manager.io                 Cluster      v1(storage)           2027-01-01T12:46:58Z
+issuers.cert-manager.io                        Namespaced   v1(storage)           2027-01-01T12:46:58Z
+orders.acme.cert-manager.io                    Namespaced   v1(storage)           2027-01-01T12:46:58Z
+
+
+[exit 0]
+
+===== kubectl get certificate catalog-ca -n cert-manager =====
+
+$ kubectl get certificate catalog-ca -n cert-manager
+NAME         READY   SECRET       AGE
+catalog-ca   True    catalog-ca   15h
+
+
+[exit 0]
+
+===== kubectl get clusterissuer =====
+
+$ kubectl get clusterissuer
+NAME         READY   AGE
+catalog-ca   True    15h
+selfsigned   True    15h
+
+
+[exit 0]
+
