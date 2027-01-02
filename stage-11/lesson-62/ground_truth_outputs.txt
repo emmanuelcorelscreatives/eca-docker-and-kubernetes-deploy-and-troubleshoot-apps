@@ -1,0 +1,527 @@
+Lesson 62 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+Helm: v4.3.3
+
+===== helm version =====
+
+$ helm version
+version.BuildInfo{Version:"v4.3.3", GitCommit:"cd79a8946f4c14b5c153fe988f14d0b2fe32f11c", GitTreeState:"clean", GoVersion:"go1.27.4", KubeClientVersion:"v1.37"}
+
+
+[exit 0]
+
+===== ls -la =====
+
+$ ls -la
+total 24
+drwxr-xr-x 3 box box 4096 Jan  2 02:45 .
+drwxr-xr-x 6 box box 4096 Jan  2 02:45 ..
+drwxr-xr-x 3 box box 4096 Jan  2 02:45 catalog
+-rw-r--r-- 1 box box  216 Jan  2 02:45 client.yaml
+-rw-r--r-- 1 box box   58 Jan  2 02:45 namespace.yaml
+-rw-r--r-- 1 box box  147 Jan  2 02:45 values-upgrade.yaml
+
+
+[exit 0]
+
+===== ls -la catalog =====
+
+$ ls -la catalog
+total 20
+drwxr-xr-x 3 box box 4096 Jan  2 02:45 .
+drwxr-xr-x 3 box box 4096 Jan  2 02:45 ..
+-rw-r--r-- 1 box box  135 Jan  2 02:45 Chart.yaml
+drwxr-xr-x 2 box box 4096 Jan  2 02:45 templates
+-rw-r--r-- 1 box box  143 Jan  2 02:45 values.yaml
+
+
+[exit 0]
+
+===== ls -la catalog/templates =====
+
+$ ls -la catalog/templates
+total 16
+drwxr-xr-x 2 box box 4096 Jan  2 02:45 .
+drwxr-xr-x 3 box box 4096 Jan  2 02:45 ..
+-rw-r--r-- 1 box box  819 Jan  2 02:45 deployment.yaml
+-rw-r--r-- 1 box box  269 Jan  2 02:45 service.yaml
+
+
+[exit 0]
+
+===== nl -ba catalog/Chart.yaml =====
+
+$ nl -ba catalog/Chart.yaml
+     1	apiVersion: v2
+     2	name: catalog
+     3	description: Catalog API chart for the Helm 4 lesson
+     4	type: application
+     5	version: 0.1.0
+     6	appVersion: "3.1.0"
+
+
+[exit 0]
+
+===== nl -ba catalog/values.yaml =====
+
+$ nl -ba catalog/values.yaml
+     1	replicaCount: 1
+     2	image:
+     3	  repository: catalog-api
+     4	  tag: "3.1.0"
+     5	  pullPolicy: IfNotPresent
+     6	appEnv: helm
+     7	service:
+     8	  port: 80
+     9	  targetPort: 8080
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/deployment.yaml =====
+
+$ nl -ba catalog/templates/deployment.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: {{ .Release.Name }}
+     5	  labels:
+     6	    app: {{ .Release.Name }}
+     7	    app.kubernetes.io/managed-by: {{ .Release.Service }}
+     8	spec:
+     9	  replicas: {{ .Values.replicaCount }}
+    10	  selector:
+    11	    matchLabels:
+    12	      app: {{ .Release.Name }}
+    13	  template:
+    14	    metadata:
+    15	      labels:
+    16	        app: {{ .Release.Name }}
+    17	    spec:
+    18	      containers:
+    19	        - name: catalog-api
+    20	          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+    21	          imagePullPolicy: {{ .Values.image.pullPolicy }}
+    22	          ports:
+    23	            - name: http
+    24	              containerPort: {{ .Values.service.targetPort }}
+    25	          env:
+    26	            - name: APP_VERSION
+    27	              value: {{ .Values.image.tag | quote }}
+    28	            - name: APP_ENV
+    29	              value: {{ .Values.appEnv | quote }}
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/service.yaml =====
+
+$ nl -ba catalog/templates/service.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: {{ .Release.Name }}
+     5	  labels:
+     6	    app: {{ .Release.Name }}
+     7	spec:
+     8	  selector:
+     9	    app: {{ .Release.Name }}
+    10	  ports:
+    11	    - name: http
+    12	      port: {{ .Values.service.port }}
+    13	      targetPort: {{ .Values.service.targetPort }}
+
+
+[exit 0]
+
+===== helm lint ./catalog =====
+
+$ helm lint ./catalog
+==> Linting ./catalog
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+
+
+[exit 0]
+
+===== helm template catalog ./catalog -n helm-lab =====
+
+$ helm template catalog ./catalog -n helm-lab
+---
+# Source: catalog/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+
+---
+# Source: catalog/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    app: catalog
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+        - name: catalog-api
+          image: "catalog-api:3.1.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "3.1.0"
+            - name: APP_ENV
+              value: "helm"
+
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/helm-lab created
+
+
+[exit 0]
+
+===== helm install catalog ./catalog -n helm-lab =====
+
+$ helm install catalog ./catalog -n helm-lab
+NAME: catalog
+LAST DEPLOYED: Sat Jan  2 02:52:24 2027
+NAMESPACE: helm-lab
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog -n helm-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+Waiting for deployment "catalog" rollout to finish: 0 of 1 updated replicas are available...
+deployment "catalog" successfully rolled out
+
+
+[exit 0]
+
+===== helm list -n helm-lab =====
+
+$ helm list -n helm-lab
+NAME   	NAMESPACE	REVISION	UPDATED                                	STATUS  	CHART        	APP VERSION
+catalog	helm-lab 	1       	2027-01-02 02:52:24.803411648 +0000 UTC	deployed	catalog-0.1.0	3.1.0
+
+
+[exit 0]
+
+===== helm status catalog -n helm-lab =====
+
+$ helm status catalog -n helm-lab
+NAME: catalog
+LAST DEPLOYED: Sat Jan  2 02:52:24 2027
+NAMESPACE: helm-lab
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+RESOURCES:
+==> v1/Pod(related)
+NAME                      READY   STATUS    RESTARTS   AGE
+catalog-7ccfb5bcd-656cx   1/1     Running   0          1s
+
+==> v1/Service
+NAME      TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE
+catalog   ClusterIP   10.96.25.96   <none>        80/TCP    1s
+
+==> v1/Deployment
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+catalog   1/1     1            1           1s
+
+
+TEST SUITE: None
+
+
+[exit 0]
+
+===== helm get values catalog -n helm-lab =====
+
+$ helm get values catalog -n helm-lab
+USER-SUPPLIED VALUES:
+null
+
+
+[exit 0]
+
+===== kubectl apply -f client.yaml =====
+
+$ kubectl apply -f client.yaml
+pod/helm-client created
+
+
+[exit 0]
+
+===== kubectl wait --for=condition=Ready pod/helm-client -n helm-lab --timeout=90s =====
+
+$ kubectl wait --for=condition=Ready pod/helm-client -n helm-lab --timeout=90s
+pod/helm-client condition met
+
+
+[exit 0]
+
+===== kubectl get deploy,svc,pods -n helm-lab =====
+
+$ kubectl get deploy,svc,pods -n helm-lab
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog   1/1     1            1           2s
+
+NAME              TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE
+service/catalog   ClusterIP   10.96.25.96   <none>        80/TCP    2s
+
+NAME                          READY   STATUS    RESTARTS   AGE
+pod/catalog-7ccfb5bcd-656cx   1/1     Running   0          2s
+pod/helm-client               1/1     Running   0          1s
+
+
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+
+
+
+[exit 0]
+
+===== kubectl get endpointslice -n helm-lab =====
+
+$ kubectl get endpointslice -n helm-lab
+NAME            ADDRESSTYPE   PORTS   ENDPOINTS      AGE
+catalog-b968f   IPv4          8080    10.244.0.152   5s
+
+
+[exit 0]
+
+===== kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo =====
+
+$ kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-7ccfb5bcd-656cx", "items": 3}
+
+
+[exit 0]
+
+===== nl -ba values-upgrade.yaml =====
+
+$ nl -ba values-upgrade.yaml
+     1	replicaCount: 2
+     2	image:
+     3	  repository: catalog-api
+     4	  tag: "3.2.0"
+     5	  pullPolicy: IfNotPresent
+     6	appEnv: upgraded
+     7	service:
+     8	  port: 80
+     9	  targetPort: 8080
+
+
+[exit 0]
+
+===== helm upgrade catalog ./catalog -n helm-lab -f values-upgrade.yaml =====
+
+$ helm upgrade catalog ./catalog -n helm-lab -f values-upgrade.yaml
+Release "catalog" has been upgraded. Happy Helming!
+NAME: catalog
+LAST DEPLOYED: Sat Jan  2 02:52:29 2027
+NAMESPACE: helm-lab
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog -n helm-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+Waiting for deployment "catalog" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog" successfully rolled out
+
+
+[exit 0]
+
+===== helm history catalog -n helm-lab =====
+
+$ helm history catalog -n helm-lab
+REVISION	UPDATED                 	STATUS    	CHART        	APP VERSION	DESCRIPTION     
+1       	Sat Jan  2 02:52:24 2027	superseded	catalog-0.1.0	3.1.0      	Install complete
+2       	Sat Jan  2 02:52:29 2027	deployed  	catalog-0.1.0	3.1.0      	Upgrade complete
+
+
+[exit 0]
+
+===== helm get values catalog -n helm-lab =====
+
+$ helm get values catalog -n helm-lab
+USER-SUPPLIED VALUES:
+appEnv: upgraded
+image:
+  pullPolicy: IfNotPresent
+  repository: catalog-api
+  tag: 3.2.0
+replicaCount: 2
+service:
+  port: 80
+  targetPort: 8080
+
+
+[exit 0]
+
+===== kubectl get deploy,pods -n helm-lab =====
+
+$ kubectl get deploy,pods -n helm-lab
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog   2/2     2            2           6s
+
+NAME                          READY   STATUS        RESTARTS   AGE
+pod/catalog-7ccfb5bcd-656cx   0/1     Completed     0          6s
+pod/catalog-7ccfb5bcd-b5j4t   1/1     Terminating   0          1s
+pod/catalog-c9c77bc76-jlww5   1/1     Running       0          0s
+pod/catalog-c9c77bc76-swfbh   1/1     Running       0          1s
+pod/helm-client               1/1     Running       0          5s
+
+
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+
+
+
+[exit 0]
+
+===== kubectl get endpointslice -n helm-lab =====
+
+$ kubectl get endpointslice -n helm-lab
+NAME            ADDRESSTYPE   PORTS   ENDPOINTS                                AGE
+catalog-b968f   IPv4          8080    10.244.0.154,10.244.0.155,10.244.0.156   9s
+
+
+[exit 0]
+
+===== kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo =====
+
+$ kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+{"service": "catalog-api", "version": "3.2.0", "host": "catalog-c9c77bc76-swfbh", "items": 3}
+
+
+[exit 0]
+
+===== helm rollback catalog 1 -n helm-lab =====
+
+$ helm rollback catalog 1 -n helm-lab
+Rollback was a success! Happy Helming!
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog -n helm-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog" successfully rolled out
+
+
+[exit 0]
+
+===== helm history catalog -n helm-lab =====
+
+$ helm history catalog -n helm-lab
+REVISION	UPDATED                 	STATUS    	CHART        	APP VERSION	DESCRIPTION     
+1       	Sat Jan  2 02:52:24 2027	superseded	catalog-0.1.0	3.1.0      	Install complete
+2       	Sat Jan  2 02:52:29 2027	superseded	catalog-0.1.0	3.1.0      	Upgrade complete
+3       	Sat Jan  2 02:52:33 2027	deployed  	catalog-0.1.0	3.1.0      	Rollback to 1
+
+
+[exit 0]
+
+===== helm get values catalog -n helm-lab =====
+
+$ helm get values catalog -n helm-lab
+USER-SUPPLIED VALUES:
+null
+
+
+[exit 0]
+
+===== kubectl get deploy,pods -n helm-lab =====
+
+$ kubectl get deploy,pods -n helm-lab
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog   1/1     1            1           10s
+
+NAME                          READY   STATUS        RESTARTS   AGE
+pod/catalog-7ccfb5bcd-b5j4t   1/1     Terminating   0          5s
+pod/catalog-7ccfb5bcd-vpzfb   1/1     Running       0          0s
+pod/catalog-c9c77bc76-swfbh   0/1     Completed     0          5s
+pod/helm-client               1/1     Running       0          9s
+
+
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+
+
+
+[exit 0]
+
+===== kubectl get endpointslice -n helm-lab =====
+
+$ kubectl get endpointslice -n helm-lab
+NAME            ADDRESSTYPE   PORTS   ENDPOINTS                   AGE
+catalog-b968f   IPv4          8080    10.244.0.154,10.244.0.157   13s
+
+
+[exit 0]
+
+===== kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo =====
+
+$ kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-7ccfb5bcd-vpzfb", "items": 3}
+
+
+[exit 0]
+

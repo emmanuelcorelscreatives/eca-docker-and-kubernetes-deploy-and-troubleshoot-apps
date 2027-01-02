@@ -1,0 +1,9 @@
+replicaCount: 1
+image:
+  repository: catalog-api
+  tag: "3.1.0"
+  pullPolicy: IfNotPresent
+appEnv: helm
+service:
+  port: 80
+  targetPort: 8080

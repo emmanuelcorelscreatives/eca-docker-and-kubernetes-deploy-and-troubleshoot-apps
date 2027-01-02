@@ -1,0 +1,9 @@
+replicaCount: 2
+image:
+  repository: catalog-api
+  tag: "3.2.0"
+  pullPolicy: IfNotPresent
+appEnv: upgraded
+service:
+  port: 80
+  targetPort: 8080

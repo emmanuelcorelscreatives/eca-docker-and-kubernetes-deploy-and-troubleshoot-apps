@@ -2807,3 +2807,110 @@ kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://prod-catalog;
 ```
 
 The EndpointSlice counts match the replica settings because each Service selector includes its own `env` label. The dev response is version 3.1.0 and the host name starts with `dev-catalog`. Staging and production both return version 3.2.0, and each host name starts with that environment's prefix. Read the rendered overlay, then the live replica count and the response, before you call an environment ready.
+
+## Lesson 62 Helm 4: Install Charts, Values and Templates, Upgrade and Roll Back Releases
+
+Lesson 62 uses the fluency kind cluster, /tmp/l31-kubeconfig, and Helm v4.3.3. Namespace helm-lab. The local chart is catalog. Release catalog is installed, upgraded with values-upgrade.yaml, and rolled back to revision 1.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-11/lesson-62
+helm version
+# version.BuildInfo{Version:"v4.3.3", ...}
+ls -la
+ls -la catalog
+ls -la catalog/templates
+nl -ba catalog/Chart.yaml
+# apiVersion v2, version 0.1.0, appVersion 3.1.0
+nl -ba catalog/values.yaml
+# replicaCount 1, image tag 3.1.0, appEnv helm
+```
+
+Helm 4.3.3 is the client used here. Chart.yaml describes the chart. The chart version 0.1.0 is the version of the chart package. appVersion 3.1.0 describes the application. values.yaml holds the defaults used by the first install.
+
+### Read the templates
+
+```bash
+nl -ba catalog/templates/deployment.yaml
+# name {{ .Release.Name }}, replicas {{ .Values.replicaCount }}
+# image {{ .Values.image.repository }}:{{ .Values.image.tag }}
+nl -ba catalog/templates/service.yaml
+# name {{ .Release.Name }}, port from values
+```
+
+A template is a Kubernetes object with placeholders. The release name becomes the Deployment name and the Service name. replicaCount becomes the replica count. The image joins the repository and the tag. The quote function keeps APP_VERSION and APP_ENV as strings.
+
+### Lint and render before installing
+
+```bash
+helm lint ./catalog
+# 1 chart(s) linted, 0 chart(s) failed
+helm template catalog ./catalog -n helm-lab
+# replicas: 1, image catalog-api:3.1.0, APP_VERSION 3.1.0, APP_ENV helm
+```
+
+helm lint checks the chart. An icon recommendation is not a failure. helm template renders the objects locally and does not create a release. Read the replica count and the image in that render before you install.
+
+### Install the catalog release
+
+```bash
+kubectl apply -f namespace.yaml
+helm install catalog ./catalog -n helm-lab
+# STATUS: deployed, REVISION: 1, Install complete
+kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+helm list -n helm-lab
+# revision 1, chart catalog-0.1.0, app version 3.1.0
+helm status catalog -n helm-lab
+helm get values catalog -n helm-lab
+# USER-SUPPLIED VALUES: null
+kubectl apply -f client.yaml
+kubectl get deploy,svc,pods -n helm-lab
+# catalog 1/1
+kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "catalog-...", "items": 3}
+```
+
+The install creates revision 1. User-supplied values are null because the install used the chart defaults. The Deployment is 1/1, and the response is version 3.1.0.
+
+### Upgrade with a values file
+
+```bash
+nl -ba values-upgrade.yaml
+# replicaCount 2, image tag 3.2.0, appEnv upgraded
+helm upgrade catalog ./catalog -n helm-lab -f values-upgrade.yaml
+# REVISION: 2, Upgrade complete
+kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+helm history catalog -n helm-lab
+# 1 superseded Install complete
+# 2 deployed Upgrade complete
+helm get values catalog -n helm-lab
+# replicaCount 2, tag 3.2.0, appEnv upgraded
+kubectl get deploy,pods -n helm-lab
+# catalog 2/2
+sleep 3
+kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+# {"service": "catalog-api", "version": "3.2.0", "host": "catalog-...", "items": 3}
+```
+
+The upgrade creates revision 2. History keeps revision 1 as superseded. The history app version column stays 3.1.0 because Chart.yaml appVersion did not change. The running image tag comes from values. Wait for the endpoints to settle before reading the response. After that wait, the response is version 3.2.0 and the Deployment is 2/2.
+
+### Roll back to revision 1
+
+```bash
+helm rollback catalog 1 -n helm-lab
+# Rollback was a success!
+kubectl rollout status deployment/catalog -n helm-lab --timeout=90s
+helm history catalog -n helm-lab
+# 1 superseded Install complete
+# 2 superseded Upgrade complete
+# 3 deployed Rollback to 1
+helm get values catalog -n helm-lab
+# USER-SUPPLIED VALUES: null
+kubectl get deploy,pods -n helm-lab
+# catalog 1/1
+sleep 3
+kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "catalog-...", "items": 3}
+```
+
+A rollback does not delete revision 2 and does not reuse revision 1. It writes revision 3, whose description is Rollback to 1. The replica count returns to 1, and the response returns to version 3.1.0. Check helm history, helm get values, and the live response before you call the rollback complete.
