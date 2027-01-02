@@ -2914,3 +2914,113 @@ kubectl exec -n helm-lab helm-client -- wget -qO- http://catalog; echo
 ```
 
 A rollback does not delete revision 2 and does not reuse revision 1. It writes revision 3, whose description is Rollback to 1. The replica count returns to 1, and the response returns to version 3.1.0. Check helm history, helm get values, and the live response before you call the rollback complete.
+
+## Lesson 63 Build Your Own Helm Chart for the Catalog App, Line by Line
+
+Lesson 63 uses the fluency kind cluster, /tmp/l31-kubeconfig, and Helm v4.3.3. Namespace chart-lab. The chart is created with helm create and then edited line by line. The prepared step files are in stage-11/lesson-63/steps.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-11/lesson-63
+ls -la
+helm version
+# version.BuildInfo{Version:"v4.3.3", ...}
+helm create catalog
+# Creating catalog
+ls -la catalog
+ls -la catalog/templates
+nl -ba catalog/Chart.yaml
+# version 0.1.0, appVersion "1.16.0"
+nl -ba catalog/values.yaml | sed -n '1,20p'
+# replicaCount 1, repository nginx, tag ""
+```
+
+helm create writes a scaffold, not the catalog application. appVersion 1.16.0 and the nginx repository are placeholders. The chart version 0.1.0 describes the chart package. appVersion describes the application.
+
+### Set appVersion and the image values
+
+```bash
+cp steps/01-chart/Chart.yaml catalog/Chart.yaml
+nl -ba catalog/Chart.yaml | sed -n '20,26p'
+# appVersion: "3.1.0"
+cp steps/02-values/values.yaml catalog/values.yaml
+nl -ba catalog/values.yaml | sed -n '7,16p'
+# repository: catalog-api, tag: "3.1.0"
+nl -ba catalog/values.yaml | sed -n '54,60p'
+# type: ClusterIP, port: 80, targetPort: 8080
+```
+
+The chart version stays 0.1.0 because that number describes the chart. appVersion 3.1.0 describes the catalog application. The empty tag is gone, so a render no longer falls back to the scaffold appVersion. targetPort 8080 is added because catalog-api listens on 8080, while clients call the Service on port 80.
+
+### Point the container and the Service at port 8080
+
+```bash
+nl -ba catalog/templates/deployment.yaml | sed -n '36,50p'
+# containerPort: {{ .Values.service.port }}
+cp steps/03-ports/deployment.yaml catalog/templates/deployment.yaml
+cp steps/03-ports/service.yaml catalog/templates/service.yaml
+nl -ba catalog/templates/deployment.yaml | sed -n '40,48p'
+# containerPort: {{ .Values.service.targetPort }}
+nl -ba catalog/templates/service.yaml
+# targetPort: {{ .Values.service.targetPort }}
+helm lint ./catalog
+# 1 chart(s) linted, 0 chart(s) failed
+helm template catalog ./catalog -n chart-lab
+# image catalog-api:3.1.0, containerPort 8080, targetPort 8080, replicas 1
+```
+
+The scaffold set containerPort from the Service port, which is 80. That is wrong for catalog-api. After the edit, the container port and the Service target port both come from service targetPort. helm template renders the objects locally. The object names stay catalog when the release name is catalog.
+
+### Install and read the first response
+
+```bash
+kubectl apply -f namespace.yaml
+helm install catalog ./catalog -n chart-lab
+# STATUS: deployed, REVISION: 1, Install complete
+kubectl rollout status deployment/catalog -n chart-lab --timeout=90s
+helm list -n chart-lab
+# revision 1, chart catalog-0.1.0, app version 3.1.0
+kubectl apply -f client.yaml
+kubectl wait --for=condition=Ready pod/chart-client -n chart-lab --timeout=90s
+kubectl get deploy,svc,pods -n chart-lab
+# catalog 1/1
+sleep 3
+kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo
+# {"service": "catalog-api", "version": "3.0.0", "host": "catalog-...", "items": 3}
+```
+
+The install succeeds and Helm reports app version 3.1.0, but the response is version 3.0.0. This template does not set APP_VERSION, so the process reports its built-in default, 3.0.0. A deployed release is not proof that the application reports the version you intended.
+
+### Add APP_VERSION and upgrade
+
+```bash
+cp steps/final/templates/deployment.yaml catalog/templates/deployment.yaml
+nl -ba catalog/templates/deployment.yaml | sed -n '40,50p'
+# env APP_VERSION value: {{ .Chart.AppVersion | quote }}
+helm upgrade catalog ./catalog -n chart-lab
+# REVISION: 2, Upgrade complete
+kubectl rollout status deployment/catalog -n chart-lab --timeout=90s
+helm history catalog -n chart-lab
+# 1 superseded Install complete
+# 2 deployed Upgrade complete
+sleep 3
+kubectl get deploy,pods -n chart-lab
+# catalog 1/1
+kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "catalog-...", "items": 3}
+```
+
+APP_VERSION is set to the chart appVersion, quoted. Because appVersion is 3.1.0, the container receives APP_VERSION 3.1.0. The upgrade creates revision 2. The image did not change. The new env line is what changed the response to version 3.1.0.
+
+### Package the chart
+
+```bash
+helm package ./catalog
+# Successfully packaged chart and saved it to: .../catalog-0.1.0.tgz
+ls -l catalog-0.1.0.tgz
+tar -tzf catalog-0.1.0.tgz
+helm show chart ./catalog-0.1.0.tgz
+# appVersion: 3.1.0, version: 0.1.0
+```
+
+The archive name uses the chart name and the chart version 0.1.0. Packaging stores the chart files. It does not install anything.

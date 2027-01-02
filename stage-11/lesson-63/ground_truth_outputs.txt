@@ -1,0 +1,617 @@
+Lesson 63 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+Helm: v4.3.3
+
+===== ls -la =====
+
+$ ls -la
+total 24
+drwxr-xr-x 4 box box 4096 Jan  2 03:43 .
+drwxr-xr-x 5 box box 4096 Jan  2 03:43 ..
+-rw-r--r-- 1 box box  218 Jan  2 03:42 client.yaml
+drwxr-xr-x 2 box box 4096 Jan  2 03:42 generated
+-rw-r--r-- 1 box box   59 Jan  2 03:42 namespace.yaml
+drwxr-xr-x 6 box box 4096 Jan  2 03:43 steps
+
+
+[exit 0]
+
+===== helm version =====
+
+$ helm version
+version.BuildInfo{Version:"v4.3.3", GitCommit:"cd79a8946f4c14b5c153fe988f14d0b2fe32f11c", GitTreeState:"clean", GoVersion:"go1.27.4", KubeClientVersion:"v1.37"}
+
+
+[exit 0]
+
+===== helm create catalog =====
+
+$ helm create catalog
+Creating catalog
+
+
+[exit 0]
+
+===== ls -la catalog =====
+
+$ ls -la catalog
+total 32
+drwxr-xr-x 4 box box 4096 Jan  2 03:44 .
+drwxr-xr-x 5 box box 4096 Jan  2 03:44 ..
+-rw-r--r-- 1 box box  349 Jan  2 03:44 .helmignore
+-rw-r--r-- 1 box box 1143 Jan  2 03:44 Chart.yaml
+drwxr-xr-x 2 box box 4096 Jan  2 03:44 charts
+drwxr-xr-x 3 box box 4096 Jan  2 03:44 templates
+-rw-r--r-- 1 box box 5273 Jan  2 03:44 values.yaml
+
+
+[exit 0]
+
+===== ls -la catalog/templates =====
+
+$ ls -la catalog/templates
+total 44
+drwxr-xr-x 3 box box 4096 Jan  2 03:44 .
+drwxr-xr-x 4 box box 4096 Jan  2 03:44 ..
+-rw-r--r-- 1 box box 2818 Jan  2 03:44 NOTES.txt
+-rw-r--r-- 1 box box 1782 Jan  2 03:44 _helpers.tpl
+-rw-r--r-- 1 box box 2380 Jan  2 03:44 deployment.yaml
+-rw-r--r-- 1 box box  991 Jan  2 03:44 hpa.yaml
+-rw-r--r-- 1 box box  953 Jan  2 03:44 httproute.yaml
+-rw-r--r-- 1 box box 1088 Jan  2 03:44 ingress.yaml
+-rw-r--r-- 1 box box  361 Jan  2 03:44 service.yaml
+-rw-r--r-- 1 box box  389 Jan  2 03:44 serviceaccount.yaml
+drwxr-xr-x 2 box box 4096 Jan  2 03:44 tests
+
+
+[exit 0]
+
+===== nl -ba catalog/Chart.yaml =====
+
+$ nl -ba catalog/Chart.yaml
+     1	apiVersion: v2
+     2	name: catalog
+     3	description: A Helm chart for Kubernetes
+     4	
+     5	# A chart can be either an 'application' or a 'library' chart.
+     6	#
+     7	# Application charts are a collection of templates that can be packaged into versioned archives
+     8	# to be deployed.
+     9	#
+    10	# Library charts provide useful utilities or functions for the chart developer. They're included as
+    11	# a dependency of application charts to inject those utilities and functions into the rendering
+    12	# pipeline. Library charts do not define any templates and therefore cannot be deployed.
+    13	type: application
+    14	
+    15	# This is the chart version. This version number should be incremented each time you make changes
+    16	# to the chart and its templates, including the app version.
+    17	# Versions are expected to follow Semantic Versioning (https://semver.org/)
+    18	version: 0.1.0
+    19	
+    20	# This is the version number of the application being deployed. This version number should be
+    21	# incremented each time you make changes to the application. Versions are not expected to
+    22	# follow Semantic Versioning. They should reflect the version the application is using.
+    23	# It is recommended to use it with quotes.
+    24	appVersion: "1.16.0"
+
+
+[exit 0]
+
+===== nl -ba catalog/values.yaml | sed -n '1,20p' =====
+
+$ nl -ba catalog/values.yaml | sed -n '1,20p'
+     1	# Default values for catalog.
+     2	# This is a YAML-formatted file.
+     3	# Declare variables to be passed into your templates.
+     4	
+     5	# This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
+     6	replicaCount: 1
+     7	
+     8	# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
+     9	image:
+    10	  repository: nginx
+    11	  # This sets the pull policy for images.
+    12	  pullPolicy: IfNotPresent
+    13	  # Overrides the image tag whose default is the chart appVersion.
+    14	  tag: ""
+    15	
+    16	# This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+    17	imagePullSecrets: []
+    18	# This is to override the chart name.
+    19	nameOverride: ""
+    20	fullnameOverride: ""
+
+
+[exit 0]
+
+===== cp steps/01-chart/Chart.yaml catalog/Chart.yaml =====
+
+$ cp steps/01-chart/Chart.yaml catalog/Chart.yaml
+
+
+
+[exit 0]
+
+===== nl -ba catalog/Chart.yaml | sed -n '20,26p' =====
+
+$ nl -ba catalog/Chart.yaml | sed -n '20,26p'
+    20	# This is the version number of the application being deployed. This version number should be
+    21	# incremented each time you make changes to the application. Versions are not expected to
+    22	# follow Semantic Versioning. They should reflect the version the application is using.
+    23	# It is recommended to use it with quotes.
+    24	appVersion: "3.1.0"
+
+
+[exit 0]
+
+===== cp steps/02-values/values.yaml catalog/values.yaml =====
+
+$ cp steps/02-values/values.yaml catalog/values.yaml
+
+
+
+[exit 0]
+
+===== nl -ba catalog/values.yaml | sed -n '7,16p' =====
+
+$ nl -ba catalog/values.yaml | sed -n '7,16p'
+     7	
+     8	# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
+     9	image:
+    10	  repository: catalog-api
+    11	  # This sets the pull policy for images.
+    12	  pullPolicy: IfNotPresent
+    13	  # Overrides the image tag whose default is the chart appVersion.
+    14	  tag: "3.1.0"
+    15	
+    16	# This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
+
+
+[exit 0]
+
+===== nl -ba catalog/values.yaml | sed -n '54,60p' =====
+
+$ nl -ba catalog/values.yaml | sed -n '54,60p'
+    54	  # This sets the service type more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types
+    55	  type: ClusterIP
+    56	  # This sets the ports more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports
+    57	  port: 80
+    58	  targetPort: 8080
+    59	
+    60	# This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/deployment.yaml | sed -n '36,50p' =====
+
+$ nl -ba catalog/templates/deployment.yaml | sed -n '36,50p'
+    36	        - name: {{ .Chart.Name }}
+    37	          {{- with .Values.securityContext }}
+    38	          securityContext:
+    39	            {{- toYaml . | nindent 12 }}
+    40	          {{- end }}
+    41	          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+    42	          imagePullPolicy: {{ .Values.image.pullPolicy }}
+    43	          ports:
+    44	            - name: http
+    45	              containerPort: {{ .Values.service.port }}
+    46	              protocol: TCP
+    47	          {{- with .Values.livenessProbe }}
+    48	          livenessProbe:
+    49	            {{- toYaml . | nindent 12 }}
+    50	          {{- end }}
+
+
+[exit 0]
+
+===== cp steps/03-ports/deployment.yaml catalog/templates/deployment.yaml =====
+
+$ cp steps/03-ports/deployment.yaml catalog/templates/deployment.yaml
+
+
+
+[exit 0]
+
+===== cp steps/03-ports/service.yaml catalog/templates/service.yaml =====
+
+$ cp steps/03-ports/service.yaml catalog/templates/service.yaml
+
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/deployment.yaml | sed -n '40,48p' =====
+
+$ nl -ba catalog/templates/deployment.yaml | sed -n '40,48p'
+    40	          {{- end }}
+    41	          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+    42	          imagePullPolicy: {{ .Values.image.pullPolicy }}
+    43	          ports:
+    44	            - name: http
+    45	              containerPort: {{ .Values.service.targetPort }}
+    46	              protocol: TCP
+    47	          {{- with .Values.livenessProbe }}
+    48	          livenessProbe:
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/service.yaml =====
+
+$ nl -ba catalog/templates/service.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: {{ include "catalog.fullname" . }}
+     5	  labels:
+     6	    {{- include "catalog.labels" . | nindent 4 }}
+     7	spec:
+     8	  type: {{ .Values.service.type }}
+     9	  ports:
+    10	    - port: {{ .Values.service.port }}
+    11	      targetPort: {{ .Values.service.targetPort }}
+    12	      protocol: TCP
+    13	      name: http
+    14	  selector:
+    15	    {{- include "catalog.selectorLabels" . | nindent 4 }}
+
+
+[exit 0]
+
+===== helm lint ./catalog =====
+
+$ helm lint ./catalog
+==> Linting ./catalog
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+
+
+[exit 0]
+
+===== helm template catalog ./catalog -n chart-lab =====
+
+$ helm template catalog ./catalog -n chart-lab
+---
+# Source: catalog/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: catalog
+  labels:
+    helm.sh/chart: catalog-0.1.0
+    app.kubernetes.io/name: catalog
+    app.kubernetes.io/instance: catalog
+    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: true
+
+---
+# Source: catalog/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  labels:
+    helm.sh/chart: catalog-0.1.0
+    app.kubernetes.io/name: catalog
+    app.kubernetes.io/instance: catalog
+    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: catalog
+    app.kubernetes.io/instance: catalog
+
+---
+# Source: catalog/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  labels:
+    helm.sh/chart: catalog-0.1.0
+    app.kubernetes.io/name: catalog
+    app.kubernetes.io/instance: catalog
+    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: catalog
+      app.kubernetes.io/instance: catalog
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: catalog-0.1.0
+        app.kubernetes.io/name: catalog
+        app.kubernetes.io/instance: catalog
+        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/managed-by: Helm
+    spec:
+      serviceAccountName: catalog
+      containers:
+        - name: catalog
+          image: "catalog-api:3.1.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+---
+# Source: catalog/templates/tests/test-connection.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "catalog-test-connection"
+  labels:
+    helm.sh/chart: catalog-0.1.0
+    app.kubernetes.io/name: catalog
+    app.kubernetes.io/instance: catalog
+    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['catalog:80']
+  restartPolicy: Never
+
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/chart-lab created
+
+
+[exit 0]
+
+===== helm install catalog ./catalog -n chart-lab =====
+
+$ helm install catalog ./catalog -n chart-lab
+NAME: catalog
+LAST DEPLOYED: Sat Jan  2 03:44:07 2027
+NAMESPACE: chart-lab
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+NOTES:
+1. Get the application URL by running these commands:
+  export POD_NAME=$(kubectl get pods --namespace chart-lab -l "app.kubernetes.io/name=catalog,app.kubernetes.io/instance=catalog" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace chart-lab $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080 to use your application"
+  kubectl --namespace chart-lab port-forward $POD_NAME 8080:$CONTAINER_PORT
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog -n chart-lab --timeout=120s =====
+
+$ kubectl rollout status deployment/catalog -n chart-lab --timeout=120s
+Waiting for deployment "catalog" rollout to finish: 0 of 1 updated replicas are available...
+deployment "catalog" successfully rolled out
+
+
+[exit 0]
+
+===== helm list -n chart-lab =====
+
+$ helm list -n chart-lab
+NAME   	NAMESPACE	REVISION	UPDATED                                	STATUS  	CHART        	APP VERSION
+catalog	chart-lab	1       	2027-01-02 03:44:07.422393069 +0000 UTC	deployed	catalog-0.1.0	3.1.0
+
+
+[exit 0]
+
+===== kubectl apply -f client.yaml =====
+
+$ kubectl apply -f client.yaml
+pod/chart-client created
+
+
+[exit 0]
+
+===== kubectl wait --for=condition=Ready pod/chart-client -n chart-lab --timeout=90s =====
+
+$ kubectl wait --for=condition=Ready pod/chart-client -n chart-lab --timeout=90s
+pod/chart-client condition met
+
+
+[exit 0]
+
+===== kubectl get deploy,svc,pods -n chart-lab =====
+
+$ kubectl get deploy,svc,pods -n chart-lab
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog   1/1     1            1           2s
+
+NAME              TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE
+service/catalog   ClusterIP   10.96.21.16   <none>        80/TCP    2s
+
+NAME                          READY   STATUS    RESTARTS   AGE
+pod/catalog-c697f6f4c-tmj8l   1/1     Running   0          2s
+pod/chart-client              1/1     Running   0          1s
+
+
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+
+
+
+[exit 0]
+
+===== kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo =====
+
+$ kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo
+{"service": "catalog-api", "version": "3.0.0", "host": "catalog-c697f6f4c-tmj8l", "items": 3}
+
+
+[exit 0]
+
+===== cp steps/final/templates/deployment.yaml catalog/templates/deployment.yaml =====
+
+$ cp steps/final/templates/deployment.yaml catalog/templates/deployment.yaml
+
+
+
+[exit 0]
+
+===== nl -ba catalog/templates/deployment.yaml | sed -n '40,50p' =====
+
+$ nl -ba catalog/templates/deployment.yaml | sed -n '40,50p'
+    40	          {{- end }}
+    41	          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+    42	          imagePullPolicy: {{ .Values.image.pullPolicy }}
+    43	          env:
+    44	            - name: APP_VERSION
+    45	              value: {{ .Chart.AppVersion | quote }}
+    46	          ports:
+    47	            - name: http
+    48	              containerPort: {{ .Values.service.targetPort }}
+    49	              protocol: TCP
+    50	          {{- with .Values.livenessProbe }}
+
+
+[exit 0]
+
+===== helm upgrade catalog ./catalog -n chart-lab =====
+
+$ helm upgrade catalog ./catalog -n chart-lab
+Release "catalog" has been upgraded. Happy Helming!
+NAME: catalog
+LAST DEPLOYED: Sat Jan  2 03:44:12 2027
+NAMESPACE: chart-lab
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+NOTES:
+1. Get the application URL by running these commands:
+  export POD_NAME=$(kubectl get pods --namespace chart-lab -l "app.kubernetes.io/name=catalog,app.kubernetes.io/instance=catalog" -o jsonpath="{.items[0].metadata.name}")
+  export CONTAINER_PORT=$(kubectl get pod --namespace chart-lab $POD_NAME -o jsonpath="{.spec.containers[0].ports[0].containerPort}")
+  echo "Visit http://127.0.0.1:8080 to use your application"
+  kubectl --namespace chart-lab port-forward $POD_NAME 8080:$CONTAINER_PORT
+
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog -n chart-lab --timeout=120s =====
+
+$ kubectl rollout status deployment/catalog -n chart-lab --timeout=120s
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog" successfully rolled out
+
+
+[exit 0]
+
+===== helm history catalog -n chart-lab =====
+
+$ helm history catalog -n chart-lab
+REVISION	UPDATED                 	STATUS    	CHART        	APP VERSION	DESCRIPTION     
+1       	Sat Jan  2 03:44:07 2027	superseded	catalog-0.1.0	3.1.0      	Install complete
+2       	Sat Jan  2 03:44:12 2027	deployed  	catalog-0.1.0	3.1.0      	Upgrade complete
+
+
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+
+
+
+[exit 0]
+
+===== kubectl get deploy,pods -n chart-lab =====
+
+$ kubectl get deploy,pods -n chart-lab
+NAME                      READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog   1/1     1            1           9s
+
+NAME                           READY   STATUS    RESTARTS   AGE
+pod/catalog-5dbfcdcfcc-mldrt   1/1     Running   0          4s
+pod/chart-client               1/1     Running   0          8s
+
+
+[exit 0]
+
+===== kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo =====
+
+$ kubectl exec -n chart-lab chart-client -- wget -qO- http://catalog; echo
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-5dbfcdcfcc-mldrt", "items": 3}
+
+
+[exit 0]
+
+===== helm package ./catalog =====
+
+$ helm package ./catalog
+Successfully packaged chart and saved it to: /workspace/docker-k8s-2027-lesson-63/lab/catalog-0.1.0.tgz
+
+
+[exit 0]
+
+===== ls -l catalog-0.1.0.tgz =====
+
+$ ls -l catalog-0.1.0.tgz
+-rw-r--r-- 1 box box 5050 Jan  2 03:44 catalog-0.1.0.tgz
+
+
+[exit 0]
+
+===== tar -tzf catalog-0.1.0.tgz =====
+
+$ tar -tzf catalog-0.1.0.tgz
+catalog/Chart.yaml
+catalog/values.yaml
+catalog/templates/NOTES.txt
+catalog/templates/_helpers.tpl
+catalog/templates/deployment.yaml
+catalog/templates/hpa.yaml
+catalog/templates/httproute.yaml
+catalog/templates/ingress.yaml
+catalog/templates/service.yaml
+catalog/templates/serviceaccount.yaml
+catalog/templates/tests/test-connection.yaml
+catalog/.helmignore
+
+
+[exit 0]
+
+===== helm show chart ./catalog-0.1.0.tgz =====
+
+$ helm show chart ./catalog-0.1.0.tgz
+apiVersion: v2
+appVersion: 3.1.0
+description: A Helm chart for Kubernetes
+name: catalog
+type: application
+version: 0.1.0
+
+
+[exit 0]
+
