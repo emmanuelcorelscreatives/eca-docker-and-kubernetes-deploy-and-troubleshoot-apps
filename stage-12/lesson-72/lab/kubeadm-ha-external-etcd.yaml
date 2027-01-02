@@ -1,0 +1,17 @@
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v1.38.0
+clusterName: kubernetes
+controlPlaneEndpoint: "172.17.0.10:6443"
+networking:
+  podSubnet: "10.244.0.0/16"
+  serviceSubnet: "10.96.0.0/12"
+etcd:
+  external:
+    endpoints:
+      - https://172.17.0.21:2379
+      - https://172.17.0.22:2379
+      - https://172.17.0.23:2379
+    caFile: /etc/kubernetes/pki/etcd/ca.crt
+    certFile: /etc/kubernetes/pki/apiserver-etcd-client.crt
+    keyFile: /etc/kubernetes/pki/apiserver-etcd-client.key

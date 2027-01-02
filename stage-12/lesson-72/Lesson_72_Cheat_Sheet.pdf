@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3478 >>
+stream
+BT /F2 18 Tf 54 738.0 Td (Docker and Kubernetes 2027 - Stage 12, Lesson 72) Tj ET
+BT /F2 18 Tf 54 713.7 Td (Cheat Sheet) Tj ET
+BT /F1 12 Tf 54 683.4 Td (Highly Available Control Planes: Stacked etcd, External etcd, Load Balancers) Tj ET
+BT /F1 12 Tf 54 667.2 Td (| Instructor: Emmanuel Corels) Tj ET
+BT /F1 11 Tf 54 643.0 Td (1. LAYER-4 TCP LOAD BALANCER \(HAProxy on 172.17.0.10:6443\)) Tj ET
+BT /F1 11 Tf 54 628.1 Td (- Use mode tcp \(TLS passthrough ? never terminate Kubernetes mTLS at the balancer\)) Tj ET
+BT /F1 11 Tf 54 613.3 Td (- Health-check all API servers: option tcp-check, server ha-cp1..3 :6443 check fall) Tj ET
+BT /F1 11 Tf 54 598.4 Td (2 rise 2 inter 2s) Tj ET
+BT /F1 11 Tf 54 583.6 Td (- Production: make the load balancer itself HA \(cloud NLB or active-passive HAProxy) Tj ET
+BT /F1 11 Tf 54 568.7 Td (+ Keepalived VIP\)) Tj ET
+BT /F1 11 Tf 54 553.9 Td () Tj ET
+BT /F1 11 Tf 54 539.0 Td (2. INITIALIZE FIRST CONTROL-PLANE NODE \(Stacked etcd, kubeadm.k8s.io/v1beta4\)) Tj ET
+BT /F1 11 Tf 54 524.2 Td (   controlPlaneEndpoint: "172.17.0.10:6443") Tj ET
+BT /F1 11 Tf 54 509.3 Td (   etcd.local.dataDir: /var/lib/etcd) Tj ET
+BT /F1 11 Tf 54 494.5 Td (   kubeadm init --config=/root/kubeadm-ha-stacked.yaml --upload-certs) Tj ET
+BT /F1 11 Tf 54 479.6 Td (- Encrypts shared CA + SA keys into Secret kubeadm-certs \(2-hour TTL\) with a 64-hex) Tj ET
+BT /F1 11 Tf 54 464.8 Td (certificate-key) Tj ET
+BT /F1 11 Tf 54 449.9 Td (   - Signs apiserver serving cert SANs for both node IP and controlPlaneEndpoint VIP) Tj ET
+BT /F1 11 Tf 54 435.1 Td () Tj ET
+BT /F1 11 Tf 54 420.2 Td (3. JOIN ADDITIONAL CONTROL-PLANE MEMBERS \(ha-cp2, ha-cp3\)) Tj ET
+BT /F1 11 Tf 54 405.4 Td (kubeadm join 172.17.0.10:6443 --token <token> --discovery-token-ca-cert-hash) Tj ET
+BT /F1 11 Tf 54 390.5 Td (sha256:<hash> \\) Tj ET
+BT /F1 11 Tf 54 375.7 Td (     --control-plane --certificate-key <64-hex-key>) Tj ET
+BT /F1 11 Tf 54 360.8 Td (- Downloads shared CA, mints node certs, joins stacked etcd Raft peer, starts all 4) Tj ET
+BT /F1 11 Tf 54 346.0 Td (static Pods) Tj ET
+BT /F1 11 Tf 54 331.1 Td () Tj ET
+BT /F1 11 Tf 54 316.3 Td (4. VERIFY 3-MEMBER RAFT QUORUM & LEADER ELECTION LEASES) Tj ET
+BT /F1 11 Tf 54 301.4 Td (etcdctl) Tj ET
+BT /F1 11 Tf 54 286.6 Td (--endpoints=https://172.17.0.11:2379,https://172.17.0.12:2379,https://172.17.0.13:2379) Tj ET
+BT /F1 11 Tf 54 271.7 Td (\\) Tj ET
+BT /F1 11 Tf 54 256.9 Td (--cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt) Tj ET
+BT /F1 11 Tf 54 242.0 Td (\\) Tj ET
+BT /F1 11 Tf 54 227.2 Td (     --key=/etc/kubernetes/pki/etcd/server.key endpoint status -w table) Tj ET
+BT /F1 11 Tf 54 212.3 Td (   kubectl -n kube-system get lease kube-controller-manager kube-scheduler -o wide) Tj ET
+BT /F1 11 Tf 54 197.5 Td (- API servers are active-active; controller-manager and scheduler are active-standby) Tj ET
+BT /F1 11 Tf 54 182.6 Td (via Leases) Tj ET
+BT /F1 11 Tf 54 167.8 Td () Tj ET
+BT /F1 11 Tf 54 152.9 Td (5. FAILOVER, QUORUM MATH & STACKED VS EXTERNAL ETCD) Tj ET
+BT /F1 11 Tf 54 138.1 Td (- Raft quorum = floor\(N/2\) + 1: 3 members tolerate 1 failure; 5 tolerate 2; even) Tj ET
+BT /F1 11 Tf 54 123.2 Td (counts add 0 resilience) Tj ET
+BT /F1 11 Tf 54 108.4 Td (- Stacked etcd: 3+ nodes, simpler ops & upgrades, etcd shares host with control) Tj ET
+BT /F1 11 Tf 54 93.5 Td (plane) Tj ET
+BT /F1 11 Tf 54 78.7 Td (- External etcd: 6+ nodes \(etcd.external.endpoints + caFile/certFile/keyFile\),) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000260 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+3926
+%%EOF

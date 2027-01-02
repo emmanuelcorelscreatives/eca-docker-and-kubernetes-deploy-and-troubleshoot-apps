@@ -3597,3 +3597,64 @@ Workers always run `kubeadm upgrade node` (never `upgrade apply`), followed by d
     endpoint status -w table
   ```
   Confirms both `kubeadm-cp` and `kubeadm-w2` are `Ready` on `v1.38.0`, `release-info` and `sentinel` are back, and etcd is healthy on the restored data directory.
+
+---
+
+### Lesson 72: Highly Available Control Planes: Stacked etcd, External etcd, Load Balancers
+
+- **Start the HAProxy Layer-4 TCP load balancer fronting port 6443**
+  ```bash
+  docker run -d --name ha-lb --hostname ha-lb --network kubeadm-stage12 --ip 172.17.0.10 \
+    -v ./lab/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro haproxy:3.1-alpine
+  nl -ba ./lab/haproxy.cfg | sed -n '14,32p'
+  ```
+  Runs HAProxy in `mode tcp` (TLS passthrough) with `option tcp-check` so Kubernetes mTLS terminates directly at the API servers while dead backends are automatically removed.
+
+- **Initialize the first control-plane node with controlPlaneEndpoint and uploaded certificates**
+  ```bash
+  kubeadm init --config=/root/kubeadm-ha-stacked.yaml --upload-certs
+  kubectl -n kube-system get secret kubeadm-certs
+  ```
+  Sets `controlPlaneEndpoint: "172.17.0.10:6443"`, signs the API server certificate for both the node IP and VIP, and uploads encrypted shared CA material into Secret `kubeadm-certs` (2-hour TTL).
+
+- **Join additional stacked-etcd control-plane nodes**
+  ```bash
+  kubeadm join 172.17.0.10:6443 --token <token> \
+    --discovery-token-ca-cert-hash sha256:<hash> \
+    --control-plane --certificate-key <64-hex-key>
+  kubectl get nodes -o wide && kubectl -n kube-system get pods -o wide
+  ```
+  Downloads shared CA certs from `kubeadm-certs`, mints node-local certs, joins each node to the stacked `etcd 3.7.3` Raft cluster, and starts all four control-plane static Pods on `ha-cp2` and `ha-cp3`.
+
+- **Inspect 3-member Raft quorum and active-standby leader Leases**
+  ```bash
+  etcdctl --endpoints=https://172.17.0.11:2379,https://172.17.0.12:2379,https://172.17.0.13:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key member list -w table
+  etcdctl --endpoints=https://172.17.0.11:2379,https://172.17.0.12:2379,https://172.17.0.13:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key endpoint status -w table
+  kubectl -n kube-system get lease kube-controller-manager kube-scheduler -o wide
+  ```
+  Verifies all three stacked etcd members are healthy on the same Raft index with one elected leader, and shows which control-plane node currently holds the controller-manager and scheduler Leases.
+
+- **Trigger a live failover and verify automatic Raft and Lease re-election**
+  ```bash
+  docker stop ha-cp1
+  kubectl cluster-info && kubectl get nodes -o wide
+  etcdctl --endpoints=https://172.17.0.12:2379,https://172.17.0.13:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key endpoint status -w table
+  kubectl -n kube-system get lease kube-controller-manager kube-scheduler -o wide
+  ```
+  Proves that losing `ha-cp1` drops only one HAProxy backend while `kubectl` stays up via `172.17.0.10:6443`, etcd elects a new leader on a higher Raft term (2-of-3 quorum), and Leases fail over automatically.
+
+- **Recover the failed node and compare external etcd configuration**
+  ```bash
+  docker start ha-cp1
+  etcdctl --endpoints=https://172.17.0.11:2379,https://172.17.0.12:2379,https://172.17.0.13:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key endpoint health -w table
+  nl -ba ./lab/kubeadm-ha-external-etcd.yaml
+  ```
+  Brings `ha-cp1` back to 3/3 etcd health and HAProxy rotation, and compares `etcd.local` (stacked) against `etcd.external.endpoints` + mTLS paths for dedicated external etcd clusters.

@@ -1,0 +1,400 @@
+=== 1. Start HAProxy L4 TCP Load Balancer (172.17.0.10:6443) ===
+NAMES     IMAGE                STATUS
+ha-lb     haproxy:3.1-alpine   Up Less than a second
+=== 2. Start & Prepare 3 Control-Plane Nodes (ha-cp1/2/3) ===
+=== 3. Initialize First Control-Plane Node (ha-cp1) with --upload-certs ===
+[init] Using Kubernetes version: v1.38.0
+[preflight] Running pre-flight checks
+	[WARNING Service-kubelet]: kubelet service is not enabled, please run 'systemctl enable kubelet.service'
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[preflight] This might take a minute or two, depending on the speed of your internet connection
+[preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "ca" certificate and key
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [ha-cp1 kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 172.17.0.11 172.17.0.10]
+[certs] Generating "apiserver-kubelet-client" certificate and key
+[certs] Generating "front-proxy-ca" certificate and key
+[certs] Generating "front-proxy-client" certificate and key
+[certs] Generating "etcd/ca" certificate and key
+[certs] Generating "etcd/server" certificate and key
+[certs] etcd/server serving cert is signed for DNS names [ha-cp1 localhost] and IPs [172.17.0.11 127.0.0.1 ::1]
+[certs] Generating "etcd/peer" certificate and key
+[certs] etcd/peer serving cert is signed for DNS names [ha-cp1 localhost] and IPs [172.17.0.11 127.0.0.1 ::1]
+[certs] Generating "etcd/healthcheck-client" certificate and key
+[certs] Generating "apiserver-etcd-client" certificate and key
+[certs] Generating "sa" key and public key
+[kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "super-admin.conf" kubeconfig file
+[kubeconfig] Writing "kubelet.conf" kubeconfig file
+[kubeconfig] Writing "controller-manager.conf" kubeconfig file
+[kubeconfig] Writing "scheduler.conf" kubeconfig file
+[etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"
+[control-plane] Using manifest folder "/etc/kubernetes/manifests"
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+[patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Starting the kubelet
+[wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods from directory "/etc/kubernetes/manifests"
+[kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+[kubelet-check] The kubelet is healthy after 498.414µs
+[control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+[control-plane-check] Checking kube-apiserver at https://172.17.0.11:6443/livez
+[control-plane-check] Checking kube-controller-manager at https://127.0.0.1:10257/healthz
+[control-plane-check] Checking kube-scheduler at https://127.0.0.1:10259/livez
+[control-plane-check] kube-scheduler is healthy after 3.535286ms
+[control-plane-check] kube-controller-manager is healthy after 3.737648ms
+[control-plane-check] kube-apiserver is healthy after 501.183207ms
+[upload-config] Storing the configuration used in ConfigMap "kubeadm-config" in the "kube-system" Namespace
+[kubelet] Creating a ConfigMap "kubelet-config" in namespace kube-system with the configuration for the kubelets in the cluster
+[upload-certs] Storing the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+[upload-certs] Using certificate key:
+56c8ce30a1c2e1f1824a763046b9f821c4b8e42ae19225164036f464435045a5
+[mark-control-plane] Marking the node ha-cp1 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+[mark-control-plane] Marking the node ha-cp1 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[bootstrap-token] Using token: afb2l8.bvd3e6kofy2v7jh7
+[bootstrap-token] Configuring bootstrap tokens, cluster-info ConfigMap, RBAC Roles
+[bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to get nodes
+[bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to post CSRs in order for nodes to get long term certificate credentials
+[bootstrap-token] Configured RBAC rules to allow the csrapprover controller automatically approve CSRs from a Node Bootstrap Token
+[bootstrap-token] Configured RBAC rules to allow certificate rotation for all node client certificates in the cluster
+[bootstrap-token] Configured RBAC rules to allow the API server kubelet client certificate to access the kubelet API
+[bootstrap-token] Creating the "cluster-info" ConfigMap in the "kube-public" namespace
+[kubelet-finalize] Updating "/etc/kubernetes/kubelet.conf" to point to a rotatable kubelet client certificate and key
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+
+To start using your cluster, you need to run the following as a regular user:
+
+  mkdir -p $HOME/.kube
+  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+  sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Alternatively, if you are the root user, you can run:
+
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+
+You should now deploy a pod network to the cluster.
+Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+  https://kubernetes.io/docs/concepts/cluster-administration/addons/
+
+You can now join any number of control-plane nodes running the following command on each as root:
+
+  kubeadm join 172.17.0.10:6443 --token afb2l8.bvd3e6kofy2v7jh7 \
+	--discovery-token-ca-cert-hash sha256:0eb557b54f5a93dbd6730be690736ab2eacc81debd7383cfcec03b59a2a978c9 \
+	--control-plane --certificate-key 56c8ce30a1c2e1f1824a763046b9f821c4b8e42ae19225164036f464435045a5
+
+Please note that the certificate-key gives access to cluster sensitive data, keep it secret!
+As a safeguard, uploaded-certs will be deleted in two hours; If necessary, you can use
+"kubeadm init phase upload-certs --upload-certs" to reload certs afterward.
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join 172.17.0.10:6443 --token afb2l8.bvd3e6kofy2v7jh7 \
+	--discovery-token-ca-cert-hash sha256:0eb557b54f5a93dbd6730be690736ab2eacc81debd7383cfcec03b59a2a978c9 
+CERT_KEY=56c8ce30a1c2e1f1824a763046b9f821c4b8e42ae19225164036f464435045a5
+CP_JOIN=kubeadm join 172.17.0.10:6443 --token 6bbkt4.lskh3byn3dvt2ikm --discovery-token-ca-cert-hash sha256:0eb557b54f5a93dbd6730be690736ab2eacc81debd7383cfcec03b59a2a978c9  --control-plane --certificate-key 56c8ce30a1c2e1f1824a763046b9f821c4b8e42ae19225164036f464435045a5 --ignore-preflight-errors=SystemVerification,FileContent--proc-sys-net-bridge-bridge-nf-call-iptables,Swap
+=== 4. Install Flannel CNI & Wait for ha-cp1 Ready ===
+namespace/kube-flannel created
+serviceaccount/flannel created
+clusterrole.rbac.authorization.k8s.io/flannel created
+clusterrolebinding.rbac.authorization.k8s.io/flannel created
+configmap/kube-flannel-cfg created
+daemonset.apps/kube-flannel-ds created
+NAME     STATUS     ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   NotReady   control-plane   3s    v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+=== 5. Join ha-cp2 as Second Stacked-etcd Control-Plane Node ===
+[preflight] Running pre-flight checks
+	[WARNING Service-kubelet]: kubelet service is not enabled, please run 'systemctl enable kubelet.service'
+[preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+[preflight] Running pre-flight checks before initializing the new control plane instance
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[preflight] This might take a minute or two, depending on the speed of your internet connection
+[preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+[download-certs] Downloading the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+[download-certs] Saving the certificates to the folder: "/etc/kubernetes/pki"
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "front-proxy-client" certificate and key
+[certs] Generating "etcd/healthcheck-client" certificate and key
+[certs] Generating "apiserver-etcd-client" certificate and key
+[certs] Generating "etcd/server" certificate and key
+[certs] etcd/server serving cert is signed for DNS names [ha-cp2 localhost] and IPs [172.17.0.12 127.0.0.1 ::1]
+[certs] Generating "etcd/peer" certificate and key
+[certs] etcd/peer serving cert is signed for DNS names [ha-cp2 localhost] and IPs [172.17.0.12 127.0.0.1 ::1]
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [ha-cp2 kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 172.17.0.12 172.17.0.10]
+[certs] Generating "apiserver-kubelet-client" certificate and key
+[certs] Valid certificates and keys now exist in "/etc/kubernetes/pki"
+[certs] Using the existing "sa" key
+[kubeconfig] Generating kubeconfig files
+[kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "controller-manager.conf" kubeconfig file
+[kubeconfig] Writing "scheduler.conf" kubeconfig file
+[control-plane] Using manifest folder "/etc/kubernetes/manifests"
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[check-etcd] Checking that the etcd cluster is healthy
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+[patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+[kubelet-start] Starting the kubelet
+[etcd] Announced new etcd member joining to the existing etcd cluster
+[etcd] Creating static Pod manifest for "etcd"
+[etcd] Waiting for the new etcd member to join the cluster. This can take up to 40s
+{"level":"warn","ts":"2027-01-02T15:54:15.790010Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x2d3dad87d600/172.17.0.11:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+{"level":"warn","ts":"2027-01-02T15:54:17.790836Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x2d3dadfcc200/172.17.0.11:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+{"level":"warn","ts":"2027-01-02T15:54:19.792417Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x2d3dadfcc400/172.17.0.11:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+[kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+[kubelet-check] The kubelet is healthy after 787.412µs
+[kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+[mark-control-plane] Marking the node ha-cp2 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+[mark-control-plane] Marking the node ha-cp2 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+[control-plane-check] Checking kube-apiserver at https://172.17.0.12:6443/livez
+[control-plane-check] Checking kube-controller-manager at https://127.0.0.1:10257/healthz
+[control-plane-check] Checking kube-scheduler at https://127.0.0.1:10259/livez
+[control-plane-check] kube-scheduler is healthy after 2.772442ms
+[control-plane-check] kube-controller-manager is healthy after 3.388877ms
+[control-plane-check] kube-apiserver is healthy after 6.899211ms
+
+This node has joined the cluster and a new control plane instance was created:
+
+* Certificate signing request was sent to apiserver and approval was received.
+* The Kubelet was informed of the new secure connection details.
+* Control plane label and taint were applied to the new node.
+* The Kubernetes control plane instances scaled up.
+* A new etcd member was added to the local/stacked etcd cluster.
+
+To start administering your cluster from this node, you need to run the following as a regular user:
+
+	mkdir -p $HOME/.kube
+	sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+	sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Run 'kubectl get nodes' to see this node join the cluster.
+
+=== 6. Join ha-cp3 as Third Stacked-etcd Control-Plane Node ===
+[preflight] Running pre-flight checks
+	[WARNING Service-kubelet]: kubelet service is not enabled, please run 'systemctl enable kubelet.service'
+[preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+[preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+[preflight] Running pre-flight checks before initializing the new control plane instance
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[preflight] This might take a minute or two, depending on the speed of your internet connection
+[preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+[download-certs] Downloading the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+[download-certs] Saving the certificates to the folder: "/etc/kubernetes/pki"
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "front-proxy-client" certificate and key
+[certs] Generating "etcd/server" certificate and key
+[certs] etcd/server serving cert is signed for DNS names [ha-cp3 localhost] and IPs [172.17.0.13 127.0.0.1 ::1]
+[certs] Generating "etcd/healthcheck-client" certificate and key
+[certs] Generating "etcd/peer" certificate and key
+[certs] etcd/peer serving cert is signed for DNS names [ha-cp3 localhost] and IPs [172.17.0.13 127.0.0.1 ::1]
+[certs] Generating "apiserver-etcd-client" certificate and key
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [ha-cp3 kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 172.17.0.13 172.17.0.10]
+[certs] Generating "apiserver-kubelet-client" certificate and key
+[certs] Valid certificates and keys now exist in "/etc/kubernetes/pki"
+[certs] Using the existing "sa" key
+[kubeconfig] Generating kubeconfig files
+[kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "controller-manager.conf" kubeconfig file
+[kubeconfig] Writing "scheduler.conf" kubeconfig file
+[control-plane] Using manifest folder "/etc/kubernetes/manifests"
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[check-etcd] Checking that the etcd cluster is healthy
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+[patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+[kubelet-start] Starting the kubelet
+[etcd] Announced new etcd member joining to the existing etcd cluster
+[etcd] Creating static Pod manifest for "etcd"
+[etcd] Waiting for the new etcd member to join the cluster. This can take up to 40s
+{"level":"warn","ts":"2027-01-02T15:54:31.088299Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0xd63b45ba600/172.17.0.12:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+{"level":"warn","ts":"2027-01-02T15:54:33.089469Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0xd63b4270600/172.17.0.12:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+{"level":"warn","ts":"2027-01-02T15:54:35.090830Z","logger":"etcd-client","caller":"v3@v3.7.3/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0xd63b45ba800/172.17.0.12:2379","peer":"Peer{Addr: <nil>, LocalAddr: <nil>, AuthInfo: <nil>}","method":"/etcdserverpb.Maintenance/Status","attempt":0,"error":"rpc error: code = DeadlineExceeded desc = context deadline exceeded while waiting for connections to become ready"}
+[kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+[kubelet-check] The kubelet is healthy after 787.041µs
+[kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+[mark-control-plane] Marking the node ha-cp3 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+[mark-control-plane] Marking the node ha-cp3 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+[control-plane-check] Checking kube-apiserver at https://172.17.0.13:6443/livez
+[control-plane-check] Checking kube-controller-manager at https://127.0.0.1:10257/healthz
+[control-plane-check] Checking kube-scheduler at https://127.0.0.1:10259/livez
+[control-plane-check] kube-controller-manager is healthy after 2.951738ms
+[control-plane-check] kube-scheduler is healthy after 3.273646ms
+[control-plane-check] kube-apiserver is healthy after 6.591348ms
+
+This node has joined the cluster and a new control plane instance was created:
+
+* Certificate signing request was sent to apiserver and approval was received.
+* The Kubelet was informed of the new secure connection details.
+* Control plane label and taint were applied to the new node.
+* The Kubernetes control plane instances scaled up.
+* A new etcd member was added to the local/stacked etcd cluster.
+
+To start administering your cluster from this node, you need to run the following as a regular user:
+
+	mkdir -p $HOME/.kube
+	sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+	sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Run 'kubectl get nodes' to see this node join the cluster.
+
+=== 7. Wait for All 3 Control-Plane Nodes Ready & Verify Stacked HA ===
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   Ready    control-plane   46s   v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp2   Ready    control-plane   18s   v1.38.0   172.17.0.12   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp3   Ready    control-plane   2s    v1.38.0   172.17.0.13   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+NAME                             READY   STATUS              RESTARTS   AGE   IP            NODE     NOMINATED NODE   READINESS GATES
+coredns-5bd47d7fd4-87r2k         0/1     ContainerCreating   0          34s   <none>        ha-cp2   <none>           <none>
+coredns-5bd47d7fd4-dtzgm         0/1     ContainerCreating   0          34s   <none>        ha-cp2   <none>           <none>
+etcd-ha-cp1                      1/1     Running             0          46s   172.17.0.11   ha-cp1   <none>           <none>
+etcd-ha-cp2                      1/1     Running             0          15s   172.17.0.12   ha-cp2   <none>           <none>
+etcd-ha-cp3                      1/1     Running             0          2s    172.17.0.13   ha-cp3   <none>           <none>
+kube-apiserver-ha-cp1            1/1     Running             0          46s   172.17.0.11   ha-cp1   <none>           <none>
+kube-apiserver-ha-cp2            1/1     Running             0          15s   172.17.0.12   ha-cp2   <none>           <none>
+kube-apiserver-ha-cp3            0/1     Running             0          2s    172.17.0.13   ha-cp3   <none>           <none>
+kube-controller-manager-ha-cp1   1/1     Running             0          46s   172.17.0.11   ha-cp1   <none>           <none>
+kube-controller-manager-ha-cp2   1/1     Running             0          15s   172.17.0.12   ha-cp2   <none>           <none>
+kube-controller-manager-ha-cp3   1/1     Running             0          2s    172.17.0.13   ha-cp3   <none>           <none>
+kube-proxy-5ldq5                 1/1     Running             0          18s   172.17.0.12   ha-cp2   <none>           <none>
+kube-proxy-mv2bq                 1/1     Running             0          35s   172.17.0.11   ha-cp1   <none>           <none>
+kube-proxy-t5r2j                 1/1     Running             0          2s    172.17.0.13   ha-cp3   <none>           <none>
+kube-scheduler-ha-cp1            1/1     Running             0          46s   172.17.0.11   ha-cp1   <none>           <none>
+kube-scheduler-ha-cp2            1/1     Running             0          15s   172.17.0.12   ha-cp2   <none>           <none>
+kube-scheduler-ha-cp3            1/1     Running             0          2s    172.17.0.13   ha-cp3   <none>           <none>
+=== 8. 3-Member Stacked etcd Quorum & Leader Election Leases ===
+┌──────────────────┬─────────┬────────┬──────────────────────────┬──────────────────────────┬────────────┐
+│        ID        │ STATUS  │  NAME  │        PEER ADDRS        │       CLIENT ADDRS       │ IS LEARNER │
+├──────────────────┼─────────┼────────┼──────────────────────────┼──────────────────────────┼────────────┤
+│ 23ccac4063d621ac │ started │ ha-cp3 │ https://172.17.0.13:2380 │ https://172.17.0.13:2379 │      false │
+│ ce5eb7f68dccd3ed │ started │ ha-cp2 │ https://172.17.0.12:2380 │ https://172.17.0.12:2379 │      false │
+│ d9422987b5b029fd │ started │ ha-cp1 │ https://172.17.0.11:2380 │ https://172.17.0.11:2379 │      false │
+└──────────────────┴─────────┴────────┴──────────────────────────┴──────────────────────────┴────────────┘
+┌──────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│         ENDPOINT         │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├──────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://172.17.0.11:2379 │ d9422987b5b029fd │   3.7.3 │           3.7.0 │  1.6 MB │ 1.5 MB │                    2% │ 2.1 GB │      true │      false │         2 │        693 │                693 │        │                          │             false │
+│ https://172.17.0.12:2379 │ ce5eb7f68dccd3ed │   3.7.3 │           3.7.0 │  1.6 MB │ 1.5 MB │                    2% │ 2.1 GB │     false │      false │         2 │        693 │                693 │        │                          │             false │
+│ https://172.17.0.13:2379 │ 23ccac4063d621ac │   3.7.3 │           3.7.0 │  1.6 MB │ 1.6 MB │                    2% │ 2.1 GB │     false │      false │         2 │        693 │                693 │        │                          │             false │
+└──────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘
+NAME                      HOLDER                                        AGE
+kube-controller-manager   ha-cp1_a4cf38f9-6980-4e28-86e8-25a0f18deb0d   43s
+kube-scheduler            ha-cp1_36b577ae-7fa4-41dd-84c8-489822396ef7   45s
+=== 9. HAProxy Backend Status Before Failover ===
+k8s-apiserver            FRONTEND     status=OPEN   scur=3 stot=25
+k8s-apiserver-backends   ha-cp1       status=UP     scur=2 stot=18
+k8s-apiserver-backends   ha-cp2       status=UP     scur=0 stot=5
+k8s-apiserver-backends   ha-cp3       status=UP     scur=1 stot=2
+k8s-apiserver-backends   BACKEND      status=UP     scur=3 stot=25
+=== 10. LIVE FAILOVER: Stop ha-cp1 & Verify API + Raft + Lease Re-election ===
+ha-cp1
+--- HAProxy Backend Status During Outage ---
+k8s-apiserver            FRONTEND     status=OPEN   scur=2 stot=29
+k8s-apiserver-backends   ha-cp1       status=DOWN   scur=0 stot=19
+k8s-apiserver-backends   ha-cp2       status=UP     scur=0 stot=7
+k8s-apiserver-backends   ha-cp3       status=UP     scur=2 stot=3
+k8s-apiserver-backends   BACKEND      status=UP     scur=2 stot=29
+--- API Access Through Load Balancer (172.17.0.10:6443) From ha-cp2 ---
+Kubernetes control plane is running at https://172.17.0.10:6443
+CoreDNS is running at https://172.17.0.10:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   Ready    control-plane   79s   v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp2   Ready    control-plane   51s   v1.38.0   172.17.0.12   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp3   Ready    control-plane   35s   v1.38.0   172.17.0.13   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+--- Surviving 2/3 etcd Quorum & New Raft Leader ---
+┌──────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│         ENDPOINT         │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├──────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://172.17.0.12:2379 │ ce5eb7f68dccd3ed │   3.7.3 │           3.7.0 │  1.8 MB │ 1.8 MB │                    2% │ 2.1 GB │     false │      false │         3 │        823 │                823 │        │                          │             false │
+│ https://172.17.0.13:2379 │ 23ccac4063d621ac │   3.7.3 │           3.7.0 │  1.8 MB │ 1.8 MB │                    2% │ 2.1 GB │      true │      false │         3 │        823 │                823 │        │                          │             false │
+└──────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘
+--- Controller-Manager & Scheduler Leader Re-election ---
+NAME                      HOLDER                                        AGE
+kube-controller-manager   ha-cp2_1a517469-0d2c-4695-8f0b-6120884db4a6   76s
+kube-scheduler            ha-cp3_7e399577-4c52-4d4f-b888-c7b41c07429c   78s
+=== 11. RECOVERY: Start ha-cp1 & Verify Full 3/3 Cluster Recovery ===
+ha-cp1
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   Ready    control-plane   80s   v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp2   Ready    control-plane   52s   v1.38.0   172.17.0.12   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp3   Ready    control-plane   36s   v1.38.0   172.17.0.13   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+┌──────────────────────────┬────────┬──────────────┬───────────────────────────┐
+│         ENDPOINT         │ HEALTH │     TOOK     │           ERROR           │
+├──────────────────────────┼────────┼──────────────┼───────────────────────────┤
+│ https://172.17.0.13:2379 │   true │  13.277181ms │                           │
+│ https://172.17.0.12:2379 │   true │   13.23894ms │                           │
+│ https://172.17.0.11:2379 │  false │ 5.001379316s │ context deadline exceeded │
+└──────────────────────────┴────────┴──────────────┴───────────────────────────┘
+
+=== 11b. VERIFIED 3/3 FULL RECOVERY ===
+NAME     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   Ready    control-plane   97s   v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp2   Ready    control-plane   69s   v1.38.0   172.17.0.12   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp3   Ready    control-plane   53s   v1.38.0   172.17.0.13   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+┌──────────────────────────┬────────┬──────────────┬───────────────────────────┐
+│         ENDPOINT         │ HEALTH │     TOOK     │           ERROR           │
+├──────────────────────────┼────────┼──────────────┼───────────────────────────┤
+│ https://172.17.0.13:2379 │   true │   10.96644ms │                           │
+│ https://172.17.0.12:2379 │   true │  13.039515ms │                           │
+│ https://172.17.0.11:2379 │  false │ 5.001840833s │ context deadline exceeded │
+└──────────────────────────┴────────┴──────────────┴───────────────────────────┘
+┌──────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│         ENDPOINT         │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├──────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://172.17.0.12:2379 │ ce5eb7f68dccd3ed │   3.7.3 │           3.7.0 │  1.9 MB │ 1.9 MB │                    1% │ 2.1 GB │     false │      false │         3 │        915 │                915 │        │                          │             false │
+│ https://172.17.0.13:2379 │ 23ccac4063d621ac │   3.7.3 │           3.7.0 │  1.9 MB │ 1.9 MB │                    1% │ 2.1 GB │      true │      false │         3 │        915 │                915 │        │                          │             false │
+└──────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘
+NAME                      HOLDER                                        AGE
+kube-controller-manager   ha-cp2_1a517469-0d2c-4695-8f0b-6120884db4a6   104s
+kube-scheduler            ha-cp3_7e399577-4c52-4d4f-b888-c7b41c07429c   106s
+k8s-apiserver            FRONTEND     status=OPEN   scur=2 stot=36
+k8s-apiserver-backends   ha-cp1       status=DOWN   scur=0 stot=19
+k8s-apiserver-backends   ha-cp2       status=UP     scur=0 stot=10
+k8s-apiserver-backends   ha-cp3       status=UP     scur=2 stot=7
+k8s-apiserver-backends   BACKEND      status=UP     scur=2 stot=36
+
+=== 11c. FULL 3/3 RECOVERY AFTER systemctl enable kubelet ===
+NAME     STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+ha-cp1   Ready    control-plane   2m6s   v1.38.0   172.17.0.11   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp2   Ready    control-plane   98s    v1.38.0   172.17.0.12   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+ha-cp3   Ready    control-plane   82s    v1.38.0   172.17.0.13   <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+┌──────────────────────────┬────────┬─────────────┬───────┐
+│         ENDPOINT         │ HEALTH │    TOOK     │ ERROR │
+├──────────────────────────┼────────┼─────────────┼───────┤
+│ https://172.17.0.12:2379 │   true │  8.912212ms │       │
+│ https://172.17.0.13:2379 │   true │  9.744776ms │       │
+│ https://172.17.0.11:2379 │   true │ 23.186971ms │       │
+└──────────────────────────┴────────┴─────────────┴───────┘
+┌──────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│         ENDPOINT         │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├──────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://172.17.0.11:2379 │ d9422987b5b029fd │   3.7.3 │           3.7.0 │  1.9 MB │ 1.9 MB │                    0% │ 2.1 GB │     false │      false │         3 │        989 │                989 │        │                          │             false │
+│ https://172.17.0.12:2379 │ ce5eb7f68dccd3ed │   3.7.3 │           3.7.0 │  2.0 MB │ 1.9 MB │                    2% │ 2.1 GB │     false │      false │         3 │        989 │                989 │        │                          │             false │
+│ https://172.17.0.13:2379 │ 23ccac4063d621ac │   3.7.3 │           3.7.0 │  2.0 MB │ 1.9 MB │                    1% │ 2.1 GB │      true │      false │         3 │        989 │                989 │        │                          │             false │
+└──────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘
+k8s-apiserver            FRONTEND     status=OPEN   scur=2 stot=41
+k8s-apiserver-backends   ha-cp1       status=DOWN 1/2 scur=0 stot=19
+k8s-apiserver-backends   ha-cp2       status=UP     scur=0 stot=13
+k8s-apiserver-backends   ha-cp3       status=UP     scur=2 stot=9
+k8s-apiserver-backends   BACKEND      status=UP     scur=2 stot=41
