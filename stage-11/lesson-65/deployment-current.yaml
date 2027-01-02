@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-current
+  namespace: api-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-current
+  template:
+    metadata:
+      labels:
+        app: catalog-current
+    spec:
+      containers:
+        - name: catalog-api
+          image: catalog-api:3.1.0
+          imagePullPolicy: IfNotPresent

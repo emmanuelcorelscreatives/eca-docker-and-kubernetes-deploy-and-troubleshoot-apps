@@ -1,0 +1,294 @@
+Lesson 65 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== ls -la =====
+
+$ ls -la
+total 48
+drwxr-xr-x 2 box box 4096 Jan  2 05:23 .
+drwxr-xr-x 6 box box 4096 Jan  2 05:21 ..
+-rw-r--r-- 1 box box  344 Jan  2 05:23 cronjob-fixed.yaml
+-rw-r--r-- 1 box box  305 Jan  2 05:21 cronjob-removed.yaml
+-rw-r--r-- 1 box box  368 Jan  2 05:21 deployment-current.yaml
+-rw-r--r-- 1 box box  368 Jan  2 05:23 deployment-fixed.yaml
+-rw-r--r-- 1 box box  283 Jan  2 05:21 deployment-removed.yaml
+-rw-r--r-- 1 box box  346 Jan  2 05:23 ingress-fixed.yaml
+-rw-r--r-- 1 box box  283 Jan  2 05:21 ingress-removed.yaml
+-rw-r--r-- 1 box box   57 Jan  2 05:21 namespace.yaml
+-rw-r--r-- 1 box box  179 Jan  2 05:23 pdb-fixed.yaml
+-rw-r--r-- 1 box box  184 Jan  2 05:21 pdb-removed.yaml
+
+
+[exit 0]
+
+===== kubectl version =====
+
+$ kubectl version
+Client Version: v1.38.0
+Kustomize Version: v5.8.3
+Server Version: v1.37.0
+
+
+[exit 0]
+
+===== kubectl api-versions | grep -E '^(apps/|extensions/|batch/|policy/|networking.k8s.io/)' =====
+
+$ kubectl api-versions | grep -E '^(apps/|extensions/|batch/|policy/|networking.k8s.io/)'
+apps/v1
+batch/v1
+networking.k8s.io/v1
+policy/v1
+
+
+[exit 0]
+
+===== nl -ba deployment-current.yaml =====
+
+$ nl -ba deployment-current.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-current
+     5	  namespace: api-lab
+     6	spec:
+     7	  replicas: 1
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-current
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-current
+    15	    spec:
+    16	      containers:
+    17	        - name: catalog-api
+    18	          image: catalog-api:3.1.0
+    19	          imagePullPolicy: IfNotPresent
+
+
+[exit 0]
+
+===== nl -ba deployment-removed.yaml =====
+
+$ nl -ba deployment-removed.yaml
+     1	apiVersion: extensions/v1beta1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-removed
+     5	  namespace: api-lab
+     6	spec:
+     7	  replicas: 1
+     8	  template:
+     9	    metadata:
+    10	      labels:
+    11	        app: catalog-removed
+    12	    spec:
+    13	      containers:
+    14	        - name: catalog-api
+    15	          image: catalog-api:3.1.0
+
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/api-lab created
+
+
+[exit 0]
+
+===== kubectl apply -f deployment-removed.yaml =====
+
+$ kubectl apply -f deployment-removed.yaml
+
+error: resource mapping not found for name: "catalog-removed" namespace: "api-lab" from "deployment-removed.yaml": no matches for kind "Deployment" in version "extensions/v1beta1"
+ensure CRDs are installed first
+
+[exit 1]
+
+===== kubectl apply -f ingress-removed.yaml =====
+
+$ kubectl apply -f ingress-removed.yaml
+
+error: resource mapping not found for name: "catalog-ingress" namespace: "api-lab" from "ingress-removed.yaml": no matches for kind "Ingress" in version "networking.k8s.io/v1beta1"
+ensure CRDs are installed first
+
+[exit 1]
+
+===== kubectl apply -f deployment-current.yaml =====
+
+$ kubectl apply -f deployment-current.yaml
+deployment.apps/catalog-current created
+
+
+[exit 0]
+
+===== pluto version =====
+
+$ pluto version
+Version:5.24.7 Commit:34b8b64abd66f0360a16b66c6101e03e1e648910
+
+
+[exit 0]
+
+===== pluto detect-files -d . =====
+
+$ pluto detect-files -d .
+NAME              KIND                  VERSION                     REPLACEMENT            REMOVED   DEPRECATED   REPL AVAIL  
+catalog-cron      CronJob               batch/v1beta1               batch/v1               true      true         true        
+catalog-removed   Deployment            extensions/v1beta1          apps/v1                true      true         true        
+catalog-ingress   Ingress               networking.k8s.io/v1beta1   networking.k8s.io/v1   true      true         true        
+catalog-pdb       PodDisruptionBudget   policy/v1beta1              policy/v1              true      true         true
+
+
+[exit 3]
+
+===== pluto detect-files -d . -o wide =====
+
+$ pluto detect-files -d . -o wide
+NAME              NAMESPACE   KIND                  VERSION                     REPLACEMENT            DEPRECATED   DEPRECATED IN   REMOVED   REMOVED IN   REPL AVAIL   REPL AVAIL IN  
+catalog-cron      api-lab     CronJob               batch/v1beta1               batch/v1               true         v1.21.0         true      v1.25.0      true         v1.21.0        
+catalog-removed   api-lab     Deployment            extensions/v1beta1          apps/v1                true         v1.9.0          true      v1.16.0      true         v1.9.0         
+catalog-ingress   api-lab     Ingress               networking.k8s.io/v1beta1   networking.k8s.io/v1   true         v1.19.0         true      v1.22.0      true         v1.19.0        
+catalog-pdb       api-lab     PodDisruptionBudget   policy/v1beta1              policy/v1              true         v1.21.0         true      v1.25.0      true         v1.21.0
+
+
+[exit 3]
+
+===== pluto list-versions | sed -n "1,12p" =====
+
+$ pluto list-versions | sed -n "1,12p"
+KIND                               NAME                                    DEPRECATED IN   REMOVED IN   REPLACEMENT                            REPL AVAIL IN   COMPONENT     
+Deployment                         extensions/v1beta1                      v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+Deployment                         apps/v1beta2                            v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+Deployment                         apps/v1beta1                            v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+StatefulSet                        apps/v1beta1                            v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+StatefulSet                        apps/v1beta2                            v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+NetworkPolicy                      extensions/v1beta1                      v1.9.0          v1.16.0      networking.k8s.io/v1                   v1.8.0          k8s           
+Ingress                            extensions/v1beta1                      v1.14.0         v1.22.0      networking.k8s.io/v1                   v1.19.0         k8s           
+Ingress                            networking.k8s.io/v1beta1               v1.19.0         v1.22.0      networking.k8s.io/v1                   v1.19.0         k8s           
+IngressClass                       networking.k8s.io/v1beta1               v1.19.0         v1.22.0      networking.k8s.io/v1                   v1.19.0         k8s           
+DaemonSet                          apps/v1beta2                            v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s           
+DaemonSet                          extensions/v1beta1                      v1.9.0          v1.16.0      apps/v1                                v1.9.0          k8s
+
+
+[exit 0]
+
+===== nl -ba deployment-fixed.yaml =====
+
+$ nl -ba deployment-fixed.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-removed
+     5	  namespace: api-lab
+     6	spec:
+     7	  replicas: 1
+     8	  selector:
+     9	    matchLabels:
+    10	      app: catalog-removed
+    11	  template:
+    12	    metadata:
+    13	      labels:
+    14	        app: catalog-removed
+    15	    spec:
+    16	      containers:
+    17	        - name: catalog-api
+    18	          image: catalog-api:3.1.0
+    19	          imagePullPolicy: IfNotPresent
+
+
+[exit 0]
+
+===== nl -ba ingress-fixed.yaml =====
+
+$ nl -ba ingress-fixed.yaml
+     1	apiVersion: networking.k8s.io/v1
+     2	kind: Ingress
+     3	metadata:
+     4	  name: catalog-ingress
+     5	  namespace: api-lab
+     6	spec:
+     7	  rules:
+     8	    - host: catalog.example
+     9	      http:
+    10	        paths:
+    11	          - path: /
+    12	            pathType: Prefix
+    13	            backend:
+    14	              service:
+    15	                name: catalog
+    16	                port:
+    17	                  number: 80
+
+
+[exit 0]
+
+===== kubectl apply -f deployment-fixed.yaml =====
+
+$ kubectl apply -f deployment-fixed.yaml
+deployment.apps/catalog-removed created
+
+
+[exit 0]
+
+===== kubectl apply -f ingress-fixed.yaml =====
+
+$ kubectl apply -f ingress-fixed.yaml
+ingress.networking.k8s.io/catalog-ingress created
+
+
+[exit 0]
+
+===== kubectl apply -f cronjob-fixed.yaml =====
+
+$ kubectl apply -f cronjob-fixed.yaml
+cronjob.batch/catalog-cron created
+
+
+[exit 0]
+
+===== kubectl apply -f pdb-fixed.yaml =====
+
+$ kubectl apply -f pdb-fixed.yaml
+poddisruptionbudget.policy/catalog-pdb created
+
+
+[exit 0]
+
+===== kubectl get deploy,ingress,cronjob,pdb -n api-lab =====
+
+$ kubectl get deploy,ingress,cronjob,pdb -n api-lab
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog-current   0/1     1            0           1s
+deployment.apps/catalog-removed   0/1     1            0           0s
+
+NAME                                        CLASS    HOSTS             ADDRESS   PORTS   AGE
+ingress.networking.k8s.io/catalog-ingress   <none>   catalog.example             80      0s
+
+NAME                         SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/catalog-cron   0 * * * *   <none>     False     0        <none>          0s
+
+NAME                                     MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/catalog-pdb   1               N/A               0                     0s
+
+
+[exit 0]
+
+===== pluto detect-all-in-cluster =====
+
+$ pluto detect-all-in-cluster
+There were no resources found with known deprecated apiVersions.
+
+
+[exit 0]
+
+===== pluto detect-api-resources =====
+
+$ pluto detect-api-resources
+There were no resources found with known deprecated apiVersions.
+
+
+[exit 0]
+

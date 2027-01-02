@@ -3123,3 +3123,105 @@ kubectl get clusterissuer
 ```
 
 cert-manager watches Certificate objects and writes the Secret and the Ready condition, the same pattern as the catalog operator writing a Deployment and observedReplicas.
+
+
+## Lesson 65 API Deprecations: apiVersion Changes, Release Notes and Checking with Pluto
+
+### Read the apiVersions this cluster serves
+
+```bash
+ls -la
+kubectl version
+# Client Version: v1.38.0
+# Server Version: v1.37.0
+kubectl api-versions | grep -E '^(apps/|extensions/|batch/|policy/|networking.k8s.io/)'
+# apps/v1
+# batch/v1
+# networking.k8s.io/v1
+# policy/v1
+nl -ba deployment-current.yaml
+# apiVersion: apps/v1
+# kind: Deployment
+# name: catalog-current
+```
+
+apiVersion is the group and version the API server uses to read the object. This cluster serves apps/v1 for Deployments. extensions/v1beta1 is absent from the served list.
+
+### Apply a removed apiVersion and read the rejection
+
+```bash
+nl -ba deployment-removed.yaml
+# apiVersion: extensions/v1beta1
+kubectl apply -f namespace.yaml
+# namespace/api-lab created
+kubectl apply -f deployment-removed.yaml
+# no matches for kind "Deployment" in version "extensions/v1beta1"
+kubectl apply -f ingress-removed.yaml
+# no matches for kind "Ingress" in version "networking.k8s.io/v1beta1"
+kubectl apply -f deployment-current.yaml
+# deployment.apps/catalog-current created
+```
+
+The kind is still Deployment, but the version was removed in Kubernetes v1.16.0. After removal, the API server rejects the old apiVersion even when the rest of the YAML looks familiar. apps/v1 is still served, so catalog-current is created.
+
+### Scan the lab files with Pluto
+
+```bash
+pluto version
+# Version:5.24.7
+pluto detect-files -d .
+# catalog-cron CronJob batch/v1beta1 replacement batch/v1
+# catalog-removed Deployment extensions/v1beta1 replacement apps/v1
+# catalog-ingress Ingress networking.k8s.io/v1beta1 replacement networking.k8s.io/v1
+# catalog-pdb PodDisruptionBudget policy/v1beta1 replacement policy/v1
+# exit 3
+```
+
+Pluto checks manifests for apiVersions Kubernetes has deprecated or removed. Four objects are reported. The scan exits with status 3 because removed apiVersions were found. deployment-current.yaml is not reported, because apps/v1 is current.
+
+### Read deprecated-in and removed-in
+
+```bash
+pluto detect-files -d . -o wide
+# catalog-removed deprecated v1.9.0 removed v1.16.0 replacement apps/v1 available v1.9.0
+# catalog-ingress deprecated v1.19.0 removed v1.22.0
+# catalog-cron and catalog-pdb deprecated v1.21.0 removed v1.25.0
+pluto list-versions | sed -n '1,12p'
+# Deployment extensions/v1beta1 v1.9.0 v1.16.0 apps/v1
+# Ingress networking.k8s.io/v1beta1 v1.19.0 v1.22.0 networking.k8s.io/v1
+```
+
+The wide columns are the release history Pluto records. Deprecated means the version still works but should be replaced. Removed means the API server no longer serves it.
+
+### Replace the removed apiVersions and apply the fixes
+
+```bash
+nl -ba deployment-fixed.yaml
+# apiVersion: apps/v1
+nl -ba ingress-fixed.yaml
+# apiVersion: networking.k8s.io/v1
+# pathType: Prefix
+kubectl apply -f deployment-fixed.yaml
+# deployment.apps/catalog-removed created
+kubectl apply -f ingress-fixed.yaml
+# ingress.networking.k8s.io/catalog-ingress created
+kubectl apply -f cronjob-fixed.yaml
+# cronjob.batch/catalog-cron created
+kubectl apply -f pdb-fixed.yaml
+# poddisruptionbudget.policy/catalog-pdb created
+kubectl get deploy,ingress,cronjob,pdb -n api-lab
+# catalog-current 1/1 and catalog-removed 1/1
+```
+
+apps/v1 requires the selector to match the template labels. The Ingress replacement uses networking.k8s.io/v1 and names pathType. The CronJob replacement is batch/v1, and the PodDisruptionBudget replacement is policy/v1.
+
+### Scan the cluster for deprecated APIs
+
+```bash
+pluto detect-all-in-cluster
+# There were no resources found with known deprecated apiVersions.
+pluto detect-api-resources
+# There were no resources found with known deprecated apiVersions.
+```
+
+The live objects use the replacement versions, so the cluster scan is clean. The removed files are still on disk, so a file scan can still find them. Check the manifests you are about to apply, and check the objects already stored in the cluster.
