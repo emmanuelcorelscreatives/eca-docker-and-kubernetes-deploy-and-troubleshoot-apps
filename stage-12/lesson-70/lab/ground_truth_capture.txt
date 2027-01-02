@@ -1,0 +1,67 @@
+Lesson 70 ground truth (verified live rehearsal on kubeadm-cp and kubeadm-w2, v1.37.4 -> v1.38.0)
+
+=== b02: Starting v1.37.4 cluster and staged v1.38.0 binaries ===
+NAME         STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   177m   v1.37.4   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+kubeadm-w2   Ready    <none>          123m   v1.37.4   172.17.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+Client Version: v1.37.4
+Server Version: v1.37.4
+/root/k8s-1.38.0 on kubeadm-cp and kubeadm-w2: kubeadm (57M), kubectl (59M), kubelet (56M)
+
+=== b03: Upgrade kubeadm and kubeadm upgrade plan v1.38.0 ===
+v1.38.0
+[upgrade/versions] Cluster version: 1.37.4
+[upgrade/versions] kubeadm version: v1.38.0
+[upgrade/versions] Target version: v1.38.0
+
+COMPONENT   NODE         CURRENT   TARGET
+kubelet     kubeadm-cp   v1.37.4   v1.38.0
+kubelet     kubeadm-w2   v1.37.4   v1.38.0
+
+COMPONENT                 NODE         CURRENT   TARGET
+kube-apiserver            kubeadm-cp   v1.37.4   v1.38.0
+kube-controller-manager   kubeadm-cp   v1.37.4   v1.38.0
+kube-scheduler            kubeadm-cp   v1.37.4   v1.38.0
+kube-proxy                             1.37.4    v1.38.0
+CoreDNS                                v1.14.6   v1.15.0
+etcd                      kubeadm-cp   3.7.0-0   3.7.3-0
+
+API GROUP                 CURRENT VERSION   PREFERRED VERSION   MANUAL UPGRADE REQUIRED
+kubeproxy.config.k8s.io   v1alpha1          v1alpha1            no
+kubelet.config.k8s.io     v1beta1           v1beta1             no
+
+=== b04: kubeadm upgrade apply v1.38.0 --yes ===
+[upgrade/staticpods] Component "etcd" upgraded successfully!
+[upgrade/staticpods] Component "kube-apiserver" upgraded successfully!
+[upgrade/staticpods] Component "kube-controller-manager" upgraded successfully!
+[upgrade/staticpods] Component "kube-scheduler" upgraded successfully!
+[upgrade/control-plane] The control plane instance for this node was successfully upgraded!
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+[upgrade] SUCCESS! A control plane node of your cluster was upgraded to "v1.38.0".
+kube-proxy ConfigMap mode after apply: mode: nftables
+
+=== b05: Drain CP, upgrade kubelet+kubectl, uncordon CP ===
+node/kubeadm-cp cordoned
+node/kubeadm-cp drained
+node/kubeadm-cp uncordoned
+kubeadm-cp   Ready    control-plane   v1.38.0   172.17.0.2
+kubeadm-w2   Ready    <none>          v1.37.4   172.17.0.4
+
+=== b06: Worker kubeadm-w2 upgrade ===
+v1.38.0
+[upgrade/kubelet-config] The kubelet configuration for this node was successfully upgraded!
+node/kubeadm-w2 cordoned
+node/kubeadm-w2 drained
+node/kubeadm-w2 uncordoned
+
+=== b07: Post-upgrade verification ===
+NAME         STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   175m   v1.38.0   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+kubeadm-w2   Ready    <none>          121m   v1.38.0   172.17.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+Client Version: v1.38.0
+Kustomize Version: v5.8.3
+Server Version: v1.38.0
+All 10 system pods 1/1 Running (Flannel, kube-proxy v1.38.0, CoreDNS v1.15.0: 0 restarts; etcd/apiserver/controller-manager/scheduler: 1 upgrade restart)
+kubeadm certs check-expiration: all leaf certs renewed to Jan 02, 2028 (364d), CAs Dec 30, 2036 (9y)
+upgcheck pod on kubeadm-w2 (10.244.2.17): nslookup kubernetes.default.svc.cluster.local -> 10.96.0.1 via 10.96.0.10:53, https://10.96.0.1:443/healthz -> ok
