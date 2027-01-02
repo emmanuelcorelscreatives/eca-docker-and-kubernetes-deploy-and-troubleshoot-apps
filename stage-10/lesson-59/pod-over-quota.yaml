@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-over-quota
+  namespace: drill-lab
+spec:
+  containers:
+    - name: app
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]
+      resources:
+        requests:
+          cpu: 400m
+          memory: 64Mi

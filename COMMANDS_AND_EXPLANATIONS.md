@@ -2500,3 +2500,109 @@ kubectl get deployment catalog-rollout -n rollback-lab -o jsonpath='{.spec.templ
 ```
 
 Undo copies an earlier Pod template back onto the Deployment and records it as a new revision. It does not delete the failed revision while `revisionHistoryLimit` still keeps it. A rollback is itself a rollout.
+
+
+## Lesson 59 Troubleshooting Drill: PVC Pending, Quota Rejections and Unschedulable Pods
+
+Lesson 59 uses the fluency kind cluster and /tmp/l31-kubeconfig. Namespace drill-lab. The image is catalog-api:3.2.0. This lesson closes Stage 10.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-59
+kubectl apply -f namespace.yaml
+kubectl get storageclass
+# standard (default) rancher.io/local-path Delete WaitForFirstConsumer
+# local-path-retain rancher.io/local-path Retain WaitForFirstConsumer
+nl -ba pending-pvc.yaml
+# storageClassName: fast-missing
+kubectl apply -f pending-pvc.yaml
+kubectl apply -f pvc-pod.yaml
+kubectl get pvc,pods -n drill-lab
+# catalog-data Pending, catalog-data-user Pending
+kubectl describe pvc catalog-data -n drill-lab
+# Warning ProvisioningFailed storageclass.storage.k8s.io "fast-missing" not found
+kubectl describe pod catalog-data-user -n drill-lab
+# Warning FailedScheduling pod has unbound immediate PersistentVolumeClaims
+```
+
+standard uses WaitForFirstConsumer, so it waits for a Pod before creating the volume. That is not why this claim is Pending. The consumer Pod already exists. The claim names a StorageClass that does not exist. The scheduler then refuses to place the Pod because its claim is not bound. The word immediate in that message is the scheduler wording for an unbound claim.
+
+### Replace the claim with a StorageClass that exists
+
+```bash
+kubectl delete pod catalog-data-user -n drill-lab --wait=true
+kubectl delete pvc catalog-data -n drill-lab --wait=true
+nl -ba fixed-pvc.yaml
+# storageClassName: standard
+kubectl apply -f fixed-pvc.yaml
+kubectl apply -f pvc-pod.yaml
+kubectl wait --for=condition=Ready pod/catalog-data-user -n drill-lab --timeout=25s
+kubectl get pvc,pods -n drill-lab
+# catalog-data Bound 1Gi RWO standard
+# catalog-data-user 1/1 Running
+```
+
+storageClassName cannot be changed on an existing claim, so the fix deletes the claim and creates it again. Delete the consumer Pod first so the claim is not held by a mounted volume. The corrected claim names standard. The consumer Pod lets that WaitForFirstConsumer class provision and bind the volume.
+
+### Read a ResourceQuota rejection
+
+```bash
+nl -ba quota.yaml
+# pods: "4"
+# requests.cpu: 200m
+# requests.memory: 128Mi
+kubectl apply -f quota.yaml
+kubectl describe quota drill-quota -n drill-lab
+# pods 1 of 4, requests.cpu 0 of 200m
+nl -ba pod-over-quota.yaml
+# requests cpu 400m, memory 64Mi
+kubectl apply -f pod-over-quota.yaml
+# Error from server (Forbidden): exceeded quota: drill-quota, requested: requests.cpu=400m, used: requests.cpu=0, limited: requests.cpu=200m
+```
+
+catalog-data-user is counted as one Pod, and its CPU request is zero because that Pod does not set requests. catalog-over-quota asks for 400m CPU, which is above the 200m limit. The API server returns Forbidden. The Pod is never created, so kubectl get pods will not show it as Pending. A rejection happens at admission. A Pending Pod was accepted and then could not be placed.
+
+### Create a Pod that fits the quota
+
+```bash
+nl -ba pod-fits-quota.yaml
+# requests cpu 100m, memory 64Mi
+kubectl apply -f pod-fits-quota.yaml
+kubectl get pods -n drill-lab
+# catalog-fits-quota alongside catalog-data-user
+kubectl describe quota drill-quota -n drill-lab
+# pods 2 of 4, requests.cpu 100m of 200m, requests.memory 64Mi of 128Mi
+```
+
+The quota did not change. The request did. When a create is forbidden by quota, compare the requested amount with used and hard before changing the workload. If the request is larger than the remaining quota, either lower the request or raise the quota.
+
+### Diagnose an unschedulable Pod
+
+```bash
+nl -ba pod-unschedulable.yaml
+# nodeSelector disktype: hdd
+kubectl apply -f pod-unschedulable.yaml
+kubectl get pod catalog-unschedulable -n drill-lab -o wide
+# Pending, NODE <none>
+kubectl describe pod catalog-unschedulable -n drill-lab
+# FailedScheduling: 1 node(s) didn't match Pod's node affinity/selector
+kubectl get nodes --show-labels
+# fluency-control-plane has no disktype label
+```
+
+The Pod was created, so this is not a quota rejection. The selector asks for disktype=hdd, and no node has that label, so the Pod stays Pending. CPU is not the cause. The request is only 50m.
+
+### Remove the selector and confirm the drill
+
+```bash
+kubectl delete pod catalog-unschedulable -n drill-lab --wait=true
+kubectl apply -f pod-schedulable.yaml
+kubectl get pods -n drill-lab -o wide
+# catalog-data-user Running
+# catalog-fits-quota Running
+# catalog-schedulable Running on fluency-control-plane
+```
+
+catalog-schedulable has the same image and requests but no nodeSelector. The claim is bound, the quota accepted the smaller request, and the Pod without the unmatched selector was scheduled. Confirm each fix on the object that failed, not only by applying a change.
+
+The Stage 10 challenge is in stage-10/lesson-59/challenge/README.md. The solution is in stage-10/lesson-59/solution/README.md.

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: drill-quota
+  namespace: drill-lab
+spec:
+  hard:
+    pods: "4"
+    requests.cpu: 200m
+    requests.memory: 128Mi

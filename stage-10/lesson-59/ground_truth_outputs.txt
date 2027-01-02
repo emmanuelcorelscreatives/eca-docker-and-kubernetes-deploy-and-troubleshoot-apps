@@ -1,0 +1,302 @@
+Lesson 59 ground truth
+Captured: 2027-01-02T00:37:43.521264+00:00
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/drill-lab created
+[exit 0]
+
+===== kubectl get storageclass =====
+
+$ kubectl get storageclass
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+local-path-retain    rancher.io/local-path   Retain          WaitForFirstConsumer   false                  8h
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  30h
+[exit 0]
+
+===== nl -ba pending-pvc.yaml =====
+
+$ nl -ba pending-pvc.yaml
+     1	apiVersion: v1
+     2	kind: PersistentVolumeClaim
+     3	metadata:
+     4	  name: catalog-data
+     5	  namespace: drill-lab
+     6	spec:
+     7	  accessModes:
+     8	    - ReadWriteOnce
+     9	  resources:
+    10	    requests:
+    11	      storage: 1Gi
+    12	  storageClassName: fast-missing
+[exit 0]
+
+===== kubectl apply -f pending-pvc.yaml =====
+
+$ kubectl apply -f pending-pvc.yaml
+persistentvolumeclaim/catalog-data created
+[exit 0]
+
+===== kubectl apply -f pvc-pod.yaml =====
+
+$ kubectl apply -f pvc-pod.yaml
+pod/catalog-data-user created
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+[exit 0]
+
+===== kubectl get pvc,pods -n drill-lab =====
+
+$ kubectl get pvc,pods -n drill-lab
+NAME                                 STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/catalog-data   Pending                                      fast-missing   <unset>                 3s
+
+NAME                    READY   STATUS    RESTARTS   AGE
+pod/catalog-data-user   0/1     Pending   0          3s
+[exit 0]
+
+===== kubectl describe pvc catalog-data -n drill-lab | sed -n '/Events:/,$p' =====
+
+$ kubectl describe pvc catalog-data -n drill-lab | sed -n '/Events:/,$p'
+Events:
+  Type     Reason              Age   From                         Message
+  ----     ------              ----  ----                         -------
+  Warning  ProvisioningFailed  3s    persistentvolume-controller  storageclass.storage.k8s.io "fast-missing" not found
+[exit 0]
+
+===== kubectl describe pod catalog-data-user -n drill-lab | sed -n '/Events:/,$p' =====
+
+$ kubectl describe pod catalog-data-user -n drill-lab | sed -n '/Events:/,$p'
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  3s    default-scheduler  0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found
+[exit 0]
+
+===== kubectl delete pod catalog-data-user -n drill-lab --wait=true =====
+
+$ kubectl delete pod catalog-data-user -n drill-lab --wait=true
+pod "catalog-data-user" deleted from drill-lab namespace
+[exit 0]
+
+===== kubectl delete pvc catalog-data -n drill-lab --wait=true =====
+
+$ kubectl delete pvc catalog-data -n drill-lab --wait=true
+persistentvolumeclaim "catalog-data" deleted from drill-lab namespace
+[exit 0]
+
+===== nl -ba fixed-pvc.yaml =====
+
+$ nl -ba fixed-pvc.yaml
+     1	apiVersion: v1
+     2	kind: PersistentVolumeClaim
+     3	metadata:
+     4	  name: catalog-data
+     5	  namespace: drill-lab
+     6	spec:
+     7	  accessModes:
+     8	    - ReadWriteOnce
+     9	  resources:
+    10	    requests:
+    11	      storage: 1Gi
+    12	  storageClassName: standard
+[exit 0]
+
+===== kubectl apply -f fixed-pvc.yaml =====
+
+$ kubectl apply -f fixed-pvc.yaml
+persistentvolumeclaim/catalog-data created
+[exit 0]
+
+===== kubectl apply -f pvc-pod.yaml =====
+
+$ kubectl apply -f pvc-pod.yaml
+pod/catalog-data-user created
+[exit 0]
+
+===== sleep 4 =====
+
+$ sleep 4
+[exit 0]
+
+===== kubectl get pvc,pods -n drill-lab =====
+
+$ kubectl get pvc,pods -n drill-lab
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/catalog-data   Bound    pvc-4fdb4851-abec-44d6-8597-b8d64b36bd66   1Gi        RWO            standard       <unset>                 4s
+
+NAME                    READY   STATUS              RESTARTS   AGE
+pod/catalog-data-user   0/1     ContainerCreating   0          4s
+[exit 0]
+
+===== nl -ba quota.yaml =====
+
+$ nl -ba quota.yaml
+     1	apiVersion: v1
+     2	kind: ResourceQuota
+     3	metadata:
+     4	  name: drill-quota
+     5	  namespace: drill-lab
+     6	spec:
+     7	  hard:
+     8	    pods: "4"
+     9	    requests.cpu: 200m
+    10	    requests.memory: 128Mi
+[exit 0]
+
+===== kubectl apply -f quota.yaml =====
+
+$ kubectl apply -f quota.yaml
+resourcequota/drill-quota created
+[exit 0]
+
+===== kubectl describe quota drill-quota -n drill-lab =====
+
+$ kubectl describe quota drill-quota -n drill-lab
+Name:            drill-quota
+Namespace:       drill-lab
+Resource         Used  Hard
+--------         ----  ----
+pods             1     4
+requests.cpu     0     200m
+requests.memory  0     128Mi
+[exit 0]
+
+===== kubectl apply -f pod-over-quota.yaml || true =====
+
+$ kubectl apply -f pod-over-quota.yaml || true
+Error from server (Forbidden): error when creating "pod-over-quota.yaml": pods "catalog-over-quota" is forbidden: exceeded quota: drill-quota, requested: requests.cpu=400m, used: requests.cpu=0, limited: requests.cpu=200m
+[exit 0]
+
+===== nl -ba pod-fits-quota.yaml =====
+
+$ nl -ba pod-fits-quota.yaml
+     1	apiVersion: v1
+     2	kind: Pod
+     3	metadata:
+     4	  name: catalog-fits-quota
+     5	  namespace: drill-lab
+     6	spec:
+     7	  containers:
+     8	    - name: app
+     9	      image: catalog-api:3.2.0
+    10	      imagePullPolicy: IfNotPresent
+    11	      command: ["sleep", "3600"]
+    12	      resources:
+    13	        requests:
+    14	          cpu: 100m
+    15	          memory: 64Mi
+[exit 0]
+
+===== kubectl apply -f pod-fits-quota.yaml =====
+
+$ kubectl apply -f pod-fits-quota.yaml
+pod/catalog-fits-quota created
+[exit 0]
+
+===== kubectl get pods -n drill-lab =====
+
+$ kubectl get pods -n drill-lab
+NAME                 READY   STATUS              RESTARTS   AGE
+catalog-data-user    0/1     ContainerCreating   0          5s
+catalog-fits-quota   0/1     ContainerCreating   0          0s
+[exit 0]
+
+===== kubectl describe quota drill-quota -n drill-lab =====
+
+$ kubectl describe quota drill-quota -n drill-lab
+Name:            drill-quota
+Namespace:       drill-lab
+Resource         Used  Hard
+--------         ----  ----
+pods             2     4
+requests.cpu     100m  200m
+requests.memory  64Mi  128Mi
+[exit 0]
+
+===== nl -ba pod-unschedulable.yaml =====
+
+$ nl -ba pod-unschedulable.yaml
+     1	apiVersion: v1
+     2	kind: Pod
+     3	metadata:
+     4	  name: catalog-unschedulable
+     5	  namespace: drill-lab
+     6	spec:
+     7	  nodeSelector:
+     8	    disktype: hdd
+     9	  containers:
+    10	    - name: app
+    11	      image: catalog-api:3.2.0
+    12	      imagePullPolicy: IfNotPresent
+    13	      command: ["sleep", "3600"]
+    14	      resources:
+    15	        requests:
+    16	          cpu: 50m
+    17	          memory: 32Mi
+[exit 0]
+
+===== kubectl apply -f pod-unschedulable.yaml =====
+
+$ kubectl apply -f pod-unschedulable.yaml
+pod/catalog-unschedulable created
+[exit 0]
+
+===== sleep 2 =====
+
+$ sleep 2
+[exit 0]
+
+===== kubectl get pod catalog-unschedulable -n drill-lab -o wide =====
+
+$ kubectl get pod catalog-unschedulable -n drill-lab -o wide
+NAME                    READY   STATUS    RESTARTS   AGE   IP       NODE     NOMINATED NODE   READINESS GATES
+catalog-unschedulable   0/1     Pending   0          2s    <none>   <none>   <none>           <none>
+[exit 0]
+
+===== kubectl describe pod catalog-unschedulable -n drill-lab | sed -n '/Events:/,$p' =====
+
+$ kubectl describe pod catalog-unschedulable -n drill-lab | sed -n '/Events:/,$p'
+Events:
+  Type     Reason            Age   From               Message
+  ----     ------            ----  ----               -------
+  Warning  FailedScheduling  2s    default-scheduler  0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.
+[exit 0]
+
+===== kubectl get nodes --show-labels =====
+
+$ kubectl get nodes --show-labels
+NAME                    STATUS   ROLES           AGE   VERSION   LABELS
+fluency-control-plane   Ready    control-plane   30h   v1.37.0   beta.kubernetes.io/arch=amd64,beta.kubernetes.io/os=linux,kubernetes.io/arch=amd64,kubernetes.io/hostname=fluency-control-plane,kubernetes.io/os=linux,node-role.kubernetes.io/control-plane=
+[exit 0]
+
+===== kubectl delete pod catalog-unschedulable -n drill-lab --wait=true =====
+
+$ kubectl delete pod catalog-unschedulable -n drill-lab --wait=true
+pod "catalog-unschedulable" deleted from drill-lab namespace
+[exit 0]
+
+===== kubectl apply -f pod-schedulable.yaml =====
+
+$ kubectl apply -f pod-schedulable.yaml
+pod/catalog-schedulable created
+[exit 0]
+
+===== sleep 3 =====
+
+$ sleep 3
+[exit 0]
+
+===== kubectl get pods -n drill-lab -o wide =====
+
+$ kubectl get pods -n drill-lab -o wide
+NAME                  READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+catalog-data-user     1/1     Running   0          10s   10.244.0.249   fluency-control-plane   <none>           <none>
+catalog-fits-quota    1/1     Running   0          5s    10.244.0.250   fluency-control-plane   <none>           <none>
+catalog-schedulable   1/1     Running   0          3s    10.244.0.251   fluency-control-plane   <none>           <none>
+[exit 0]
