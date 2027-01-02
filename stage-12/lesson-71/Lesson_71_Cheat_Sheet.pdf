@@ -1,0 +1,79 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3566 >>
+stream
+BT /F2 18 Tf 54 738.0 Td (Docker and Kubernetes 2027 - Stage 12, Lesson 71) Tj ET
+BT /F2 18 Tf 54 713.7 Td (Cheat Sheet) Tj ET
+BT /F1 12 Tf 54 683.4 Td (Back Up and Restore etcd with etcdctl Snapshots | Instructor: Emmanuel Corels) Tj ET
+BT /F1 11 Tf 54 659.2 Td () Tj ET
+BT /F1 11 Tf 54 644.4 Td (1. Inspect etcd.yaml TLS Flags & Versions \(etcd 3.7.3, API 3.7\)) Tj ET
+BT /F1 11 Tf 54 629.5 Td (   kubectl get nodes -o wide) Tj ET
+BT /F1 11 Tf 54 614.6 Td (   etcdctl version && etcdutl version) Tj ET
+BT /F1 11 Tf 54 599.8 Td (   nl -ba /etc/kubernetes/manifests/etcd.yaml | sed -n '14,34p;74,93p') Tj ET
+BT /F1 11 Tf 54 584.9 Td (Note: In etcd 3.7.3, do NOT set ETCDCTL_API=3; use etcdutl for offline snapshot) Tj ET
+BT /F1 11 Tf 54 570.1 Td (status/restore.) Tj ET
+BT /F1 11 Tf 54 555.2 Td () Tj ET
+BT /F1 11 Tf 54 540.4 Td (2. Verify etcd Health & Create Sentinel Workload) Tj ET
+BT /F1 11 Tf 54 525.5 Td (   etcdctl --endpoints=https://127.0.0.1:2379 \\) Tj ET
+BT /F1 11 Tf 54 510.7 Td (     --cacert=/etc/kubernetes/pki/etcd/ca.crt \\) Tj ET
+BT /F1 11 Tf 54 495.8 Td (     --cert=/etc/kubernetes/pki/etcd/server.crt \\) Tj ET
+BT /F1 11 Tf 54 481.0 Td (     --key=/etc/kubernetes/pki/etcd/server.key endpoint health) Tj ET
+BT /F1 11 Tf 54 466.1 Td (   etcdctl --endpoints=https://127.0.0.1:2379 \\) Tj ET
+BT /F1 11 Tf 54 451.3 Td (     --cacert=/etc/kubernetes/pki/etcd/ca.crt \\) Tj ET
+BT /F1 11 Tf 54 436.4 Td (     --cert=/etc/kubernetes/pki/etcd/server.crt \\) Tj ET
+BT /F1 11 Tf 54 421.6 Td (     --key=/etc/kubernetes/pki/etcd/server.key endpoint status -w table) Tj ET
+BT /F1 11 Tf 54 406.7 Td (   kubectl create namespace etcd-backup-demo) Tj ET
+BT /F1 11 Tf 54 391.9 Td (   kubectl -n etcd-backup-demo create configmap release-info \\) Tj ET
+BT /F1 11 Tf 54 377.0 Td (     --from-literal=version=2027.71 --from-literal=owner=academy) Tj ET
+BT /F1 11 Tf 54 362.2 Td (   kubectl -n etcd-backup-demo create deployment sentinel \\) Tj ET
+BT /F1 11 Tf 54 347.3 Td (     --image=docker.io/library/busybox:1.37 -- sleep 3600) Tj ET
+BT /F1 11 Tf 54 332.5 Td () Tj ET
+BT /F1 11 Tf 54 317.6 Td (3. Take Online Snapshot & Verify with etcdutl) Tj ET
+BT /F1 11 Tf 54 302.8 Td (   etcdctl --endpoints=https://127.0.0.1:2379 \\) Tj ET
+BT /F1 11 Tf 54 287.9 Td (     --cacert=/etc/kubernetes/pki/etcd/ca.crt \\) Tj ET
+BT /F1 11 Tf 54 273.1 Td (     --cert=/etc/kubernetes/pki/etcd/server.crt \\) Tj ET
+BT /F1 11 Tf 54 258.2 Td (--key=/etc/kubernetes/pki/etcd/server.key snapshot save /root/etcd-backup-l71.db) Tj ET
+BT /F1 11 Tf 54 243.4 Td (ls -lh /root/etcd-backup-l71.db && etcdutl snapshot status /root/etcd-backup-l71.db) Tj ET
+BT /F1 11 Tf 54 228.5 Td (-w table) Tj ET
+BT /F1 11 Tf 54 213.7 Td () Tj ET
+BT /F1 11 Tf 54 198.8 Td (4. Simulate Accidental Deletion) Tj ET
+BT /F1 11 Tf 54 184.0 Td (   kubectl delete namespace etcd-backup-demo) Tj ET
+BT /F1 11 Tf 54 169.1 Td (   kubectl get namespace etcd-backup-demo   # Error from server \(NotFound\)) Tj ET
+BT /F1 11 Tf 54 154.3 Td () Tj ET
+BT /F1 11 Tf 54 139.4 Td (5. Restore to Fresh Data Directory, Repoint etcd.yaml & Flush API Server Cache) Tj ET
+BT /F1 11 Tf 54 124.6 Td (   etcdutl snapshot restore /root/etcd-backup-l71.db \\) Tj ET
+BT /F1 11 Tf 54 109.7 Td (     --data-dir=/var/lib/etcd-restore --name=kubeadm-cp \\) Tj ET
+BT /F1 11 Tf 54 94.9 Td (     --initial-cluster=kubeadm-cp=https://172.17.0.2:2380 \\) Tj ET
+BT /F1 11 Tf 54 80.0 Td (     --initial-advertise-peer-urls=https://172.17.0.2:2380) Tj ET
+BT /F1 11 Tf 54 65.2 Td (   cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.yaml.bak) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000260 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+4014
+%%EOF

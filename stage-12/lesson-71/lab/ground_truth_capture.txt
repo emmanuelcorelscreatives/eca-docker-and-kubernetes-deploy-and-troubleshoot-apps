@@ -1,0 +1,140 @@
+Lesson 71 ground truth (verified live etcd backup & restore on kubeadm-cp, Kubernetes v1.38.0, etcd 3.7.3)
+
+=== b02: Nodes, etcdctl/etcdutl versions, and etcd.yaml TLS/data-dir lines ===
+NAME         STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   5h17m   v1.38.0   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+kubeadm-w2   Ready    <none>          4h23m   v1.38.0   172.17.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+etcdctl version: 3.7.3
+API version: 3.7
+etcdutl version: 3.7.3
+API version: 3.7
+    14	    - etcd
+    15	    - --advertise-client-urls=https://172.17.0.2:2379
+    16	    - --cert-file=/etc/kubernetes/pki/etcd/server.crt
+    17	    - --client-cert-auth=true
+    18	    - --data-dir=/var/lib/etcd
+    19	    - --feature-gates=InitialCorruptCheck=true
+    20	    - --initial-advertise-peer-urls=https://172.17.0.2:2380
+    21	    - --initial-cluster=kubeadm-cp=https://172.17.0.2:2380
+    22	    - --key-file=/etc/kubernetes/pki/etcd/server.key
+    23	    - --listen-client-urls=https://127.0.0.1:2379,https://172.17.0.2:2379
+    24	    - --listen-metrics-urls=http://127.0.0.1:2381
+    25	    - --listen-peer-urls=https://172.17.0.2:2380
+    26	    - --name=kubeadm-cp
+    27	    - --peer-cert-file=/etc/kubernetes/pki/etcd/peer.crt
+    28	    - --peer-client-cert-auth=true
+    29	    - --peer-key-file=/etc/kubernetes/pki/etcd/peer.key
+    30	    - --peer-trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    31	    - --snapshot-count=10000
+    32	    - --trusted-ca-file=/etc/kubernetes/pki/etcd/ca.crt
+    33	    - --watch-progress-notify-interval=5s
+    34	    image: registry.k8s.io/etcd:3.7.3-0
+    74	    volumeMounts:
+    75	    - mountPath: /var/lib/etcd
+    76	      name: etcd-data
+    77	    - mountPath: /etc/kubernetes/pki/etcd
+    78	      name: etcd-certs
+    79	  hostNetwork: true
+    80	  priority: 2000001000
+    81	  priorityClassName: system-node-critical
+    82	  securityContext:
+    83	    seccompProfile:
+    84	      type: RuntimeDefault
+    85	  volumes:
+    86	  - hostPath:
+    87	      path: /etc/kubernetes/pki/etcd
+    88	      type: DirectoryOrCreate
+    89	    name: etcd-certs
+    90	  - hostPath:
+    91	      path: /var/lib/etcd
+    92	      type: DirectoryOrCreate
+    93	    name: etcd-data
+
+=== b03: etcd health/status and sentinel namespace + ConfigMap + Deployment ===
+https://127.0.0.1:2379 is healthy: successfully committed proposal: took = 8.856006ms
+┌────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│        ENDPOINT        │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://127.0.0.1:2379 │ b8e14bda2255bc24 │   3.7.3 │           3.7.0 │  4.8 MB │ 2.4 MB │                   51% │ 2.1 GB │      true │      false │        15 │      26662 │              26662 │        │                          │             false │
+└────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘
+namespace/etcd-backup-demo created
+configmap/release-info created
+deployment.apps/sentinel created
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                           SELECTOR
+deployment.apps/sentinel   0/1     0            0           8s    busybox      docker.io/library/busybox:1.37   app=sentinel
+
+NAME                     DATA   AGE
+configmap/release-info   2      8s
+
+=== b04: Online etcdctl snapshot save and etcdutl snapshot status ===
+{"level":"info","ts":"2027-01-02T14:51:31.432222Z","caller":"snapshot/v3_snapshot.go:83","msg":"created temporary db file","path":"/root/etcd-backup-l71.db.part"}
+{"level":"info","ts":"2027-01-02T14:51:31.438112Z","logger":"client","caller":"v3/maintenance.go:236","msg":"opened snapshot stream; downloading"}
+{"level":"info","ts":"2027-01-02T14:51:31.439705Z","caller":"snapshot/v3_snapshot.go:96","msg":"fetching snapshot","endpoint":"https://127.0.0.1:2379"}
+{"level":"info","ts":"2027-01-02T14:51:31.476306Z","logger":"client","caller":"v3/maintenance.go:302","msg":"completed snapshot read; closing"}
+{"level":"info","ts":"2027-01-02T14:51:31.480468Z","caller":"snapshot/v3_snapshot.go:111","msg":"fetched snapshot","endpoint":"https://127.0.0.1:2379","size":"4.8 MB","took":"48.154613ms","etcd-version":"3.7.0"}
+{"level":"info","ts":"2027-01-02T14:51:31.480530Z","caller":"snapshot/v3_snapshot.go:121","msg":"saved","path":"/root/etcd-backup-l71.db"}
+Snapshot saved at /root/etcd-backup-l71.db
+Server version 3.7.0
+-rw------- 1 root root 4.6M Jan  2 14:51 /root/etcd-backup-l71.db
+┌──────────┬──────────┬────────────┬────────────┬─────────┐
+│   HASH   │ REVISION │ TOTAL KEYS │ TOTAL SIZE │ VERSION │
+├──────────┼──────────┼────────────┼────────────┼─────────┤
+│ 4d8882d3 │    21495 │       1033 │     4.8 MB │   3.7.0 │
+└──────────┴──────────┴────────────┴────────────┴─────────┘
+
+=== b05: Simulate accidental deletion ===
+namespace "etcd-backup-demo" deleted
+Error from server (NotFound): namespaces "etcd-backup-demo" not found
+No resources found in etcd-backup-demo namespace.
+
+=== b06: Restore snapshot to /var/lib/etcd-restore with matching member metadata and repoint etcd.yaml ===
+2027-01-02T14:51:46Z	info	snapshot/v3_snapshot.go:306	restoring snapshot	{"path": "/root/etcd-backup-l71.db", "wal-dir": "/var/lib/etcd-restore/member/wal", "data-dir": "/var/lib/etcd-restore", "snap-dir": "/var/lib/etcd-restore/member/snap", "initial-memory-map-size": 10737418240}
+2027-01-02T14:51:46Z	info	bbolt	backend/backend.go:213	Opening db file (/var/lib/etcd-restore/member/snap/db) with mode -rw------- and with options: {Timeout: 0s, NoGrowSync: false, NoFreelistSync: true, PreLoadFreelist: false, FreelistType: , ReadOnly: false, MmapFlags: 8000, InitialMmapSize: 10737418240, PageSize: 0, MaxSize: 0, NoSync: false, OpenFile: 0x0, Mlock: false, Logger: 0x38aaa658a0f0, NoStatistics: false}
+2027-01-02T14:51:46Z	info	bbolt	bbolt@v1.5.0/db.go:327	Opening bbolt db (/var/lib/etcd-restore/member/snap/db) successfully
+2027-01-02T14:51:46Z	info	schema/membership.go:125	Trimming membership information from the backend...
+2027-01-02T14:51:46Z	info	bbolt	backend/backend.go:213	Opening db file (/var/lib/etcd-restore/member/snap/db) with mode -rw------- and with options: {Timeout: 0s, NoGrowSync: false, NoFreelistSync: true, PreLoadFreelist: false, FreelistType: , ReadOnly: false, MmapFlags: 8000, InitialMmapSize: 10737418240, PageSize: 0, MaxSize: 0, NoSync: false, OpenFile: 0x0, Mlock: false, Logger: 0x38aaa658a140, NoStatistics: false}
+2027-01-02T14:51:46Z	info	bbolt	bbolt@v1.5.0/db.go:327	Opening bbolt db (/var/lib/etcd-restore/member/snap/db) successfully
+2027-01-02T14:51:46Z	info	membership/cluster.go:408	added member	{"cluster-id": "38b0e74a458e7a1f", "local-member-id": "0", "added-peer-id": "b8e14bda2255bc24", "added-peer-peer-urls": ["https://172.17.0.2:2380"], "added-peer-is-learner": false}
+2027-01-02T14:51:46Z	info	bbolt	backend/backend.go:213	Opening db file (/var/lib/etcd-restore/member/snap/db) with mode -rw------- and with options: {Timeout: 0s, NoGrowSync: false, NoFreelistSync: true, PreLoadFreelist: false, FreelistType: , ReadOnly: false, MmapFlags: 8000, InitialMmapSize: 10737418240, PageSize: 0, MaxSize: 0, NoSync: false, OpenFile: 0x0, Mlock: false, Logger: 0x38aaa658a268, NoStatistics: false}
+2027-01-02T14:51:46Z	info	bbolt	bbolt@v1.5.0/db.go:327	Opening bbolt db (/var/lib/etcd-restore/member/snap/db) successfully
+2027-01-02T14:51:46Z	info	snapshot/v3_snapshot.go:334	restored snapshot	{"path": "/root/etcd-backup-l71.db", "wal-dir": "/var/lib/etcd-restore/member/wal", "data-dir": "/var/lib/etcd-restore", "snap-dir": "/var/lib/etcd-restore/member/snap", "initial-memory-map-size": 10737418240}
+89-    name: etcd-certs
+90-  - hostPath:
+91:      path: /var/lib/etcd-restore
+92-      type: DirectoryOrCreate
+93-    name: etcd-data
+Waiting for kubelet to restart etcd against /var/lib/etcd-restore...
+
+=== b07: Verify restored namespace, ConfigMap, Deployment, nodes, and etcd status ===
+NAME         STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   5h21m   v1.38.0   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+kubeadm-w2   Ready    <none>          4h27m   v1.38.0   172.17.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+No resources found in etcd-backup-demo namespace.
+Error from server (NotFound): namespaces "etcd-backup-demo" not found
+
+=== b07 (verified after kube-apiserver watch-cache flush) ===
+NAME         STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   5h23m   v1.38.0   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+kubeadm-w2   Ready    <none>          4h29m   v1.38.0   172.17.0.4    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+NAME                           READY   STATUS    RESTARTS   AGE   IP            NODE         NOMINATED NODE   READINESS GATES
+pod/sentinel-f87b79b7c-kg685   1/1     Running   0          31s   10.244.2.16   kubeadm-w2   <none>           <none>
+
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES                           SELECTOR
+deployment.apps/sentinel   1/1     1            1           6m8s   busybox      docker.io/library/busybox:1.37   app=sentinel
+
+NAME                                 DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                           SELECTOR
+replicaset.apps/sentinel-f87b79b7c   1         1         1       31s   busybox      docker.io/library/busybox:1.37   app=sentinel,pod-template-hash=f87b79b7c
+
+NAME                         DATA   AGE
+configmap/kube-root-ca.crt   1      32s
+configmap/release-info       2      6m8s
+data:
+  owner: academy
+  version: "2027.71"
+kind: ConfigMap
+https://127.0.0.1:2379 is healthy: successfully committed proposal: took = 5.547202ms
+┌────────────────────────┬──────────────────┬─────────┬─────────────────┬─────────┬────────┬───────────────────────┬────────┬───────────┬────────────┬───────────┬────────────┬────────────────────┬────────┬──────────────────────────┬───────────────────┐
+│        ENDPOINT        │        ID        │ VERSION │ STORAGE VERSION │ DB SIZE │ IN USE │ PERCENTAGE NOT IN USE │ QUOTA  │ IS LEADER │ IS LEARNER │ RAFT TERM │ RAFT INDEX │ RAFT APPLIED INDEX │ ERRORS │ DOWNGRADE TARGET VERSION │ DOWNGRADE ENABLED │
+├────────────────────────┼──────────────────┼─────────┼─────────────────┼─────────┼────────┼───────────────────────┼────────┼───────────┼────────────┼───────────┼────────────┼────────────────────┼────────┼──────────────────────────┼───────────────────┤
+│ https://127.0.0.1:2379 │ b8e14bda2255bc24 │   3.7.3 │           3.7.0 │  4.8 MB │ 2.9 MB │                   39% │ 2.1 GB │      true │      false │         2 │        849 │                849 │        │                          │             false │
+└────────────────────────┴──────────────────┴─────────┴─────────────────┴─────────┴────────┴───────────────────────┴────────┴───────────┴────────────┴───────────┴────────────┴────────────────────┴────────┴──────────────────────────┴───────────────────┘

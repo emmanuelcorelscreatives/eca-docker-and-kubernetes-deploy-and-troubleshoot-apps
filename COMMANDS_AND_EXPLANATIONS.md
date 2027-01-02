@@ -3522,3 +3522,78 @@ kubectl delete pod upgcheck
 ```
 
 Workers always run `kubeadm upgrade node` (never `upgrade apply`), followed by draining, upgrading `kubelet` and `kubectl`, restarting `kubelet`, and uncordoning.
+
+---
+
+### Lesson 71: Back Up and Restore etcd with etcdctl Snapshots
+
+- **Inspect the etcd static Pod manifest for TLS paths, peer identity, and data directory**
+  ```bash
+  nl -ba /etc/kubernetes/manifests/etcd.yaml | sed -n '14,34p;74,93p'
+  ```
+  Shows the `--cert-file`, `--key-file`, `--trusted-ca-file`, `--initial-advertise-peer-urls`, `--name`, and hostPath `/var/lib/etcd` values required for authenticated `etcdctl` calls and offline `etcdutl` restores.
+
+- **Verify etcdctl / etcdutl versions and endpoint health**
+  ```bash
+  etcdctl version && etcdutl version
+  etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    endpoint health
+  ```
+  Confirms `etcdctl` and `etcdutl` `3.7.3` match the static Pod and that `https://127.0.0.1:2379` is healthy over mutual TLS.
+
+- **Create sentinel workloads before taking the snapshot**
+  ```bash
+  kubectl create namespace etcd-backup-demo
+  kubectl -n etcd-backup-demo create configmap release-info --from-literal=version=2027.71 --from-literal=owner=academy
+  kubectl -n etcd-backup-demo create deployment sentinel --image=registry.k8s.io/pause:3.10.2
+  kubectl -n etcd-backup-demo rollout status deployment/sentinel --timeout=60s
+  ```
+  Creates known objects (`release-info` ConfigMap and `sentinel` Deployment) that prove full state recovery after restore.
+
+- **Take and verify an online etcd snapshot**
+  ```bash
+  etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    snapshot save /root/etcd-backup-l71.db
+  etcdutl snapshot status /root/etcd-backup-l71.db -w table
+  ```
+  Saves a consistent point-in-time BoltDB snapshot without stopping the cluster and prints hash, revision, total keys, and total size.
+
+- **Simulate an accidental namespace deletion**
+  ```bash
+  kubectl delete namespace etcd-backup-demo --wait=true
+  kubectl get namespace etcd-backup-demo
+  ```
+  Removes the namespace and its objects from the live API server so the restore has real data to recover.
+
+- **Restore offline to a fresh data directory, repoint etcd.yaml, and flush the API server watch cache**
+  ```bash
+  rm -rf /var/lib/etcd-restore
+  etcdutl snapshot restore /root/etcd-backup-l71.db \
+    --data-dir=/var/lib/etcd-restore \
+    --name=kubeadm-cp \
+    --initial-cluster=kubeadm-cp=https://172.17.0.2:2380 \
+    --initial-advertise-peer-urls=https://172.17.0.2:2380
+  cp /etc/kubernetes/manifests/etcd.yaml /root/etcd.yaml.pre-restore
+  sed -i 's|path: /var/lib/etcd$|path: /var/lib/etcd-restore|' /etc/kubernetes/manifests/etcd.yaml
+  kill -TERM $(pidof kube-apiserver)
+  ```
+  Rebuilds a fresh etcd data directory with matching member metadata, triggers kubelet to restart the static etcd Pod against `/var/lib/etcd-restore`, and restarts `kube-apiserver` so its in-memory watch cache reloads the restored state.
+
+- **Verify recovered workloads and cluster health**
+  ```bash
+  kubectl get nodes -o wide
+  kubectl -n etcd-backup-demo get configmap release-info -o yaml
+  kubectl -n etcd-backup-demo get pods -o wide
+  etcdctl --endpoints=https://127.0.0.1:2379 \
+    --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+    --cert=/etc/kubernetes/pki/etcd/server.crt \
+    --key=/etc/kubernetes/pki/etcd/server.key \
+    endpoint status -w table
+  ```
+  Confirms both `kubeadm-cp` and `kubeadm-w2` are `Ready` on `v1.38.0`, `release-info` and `sentinel` are back, and etcd is healthy on the restored data directory.
