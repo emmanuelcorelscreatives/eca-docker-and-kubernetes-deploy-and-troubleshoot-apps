@@ -1,0 +1,211 @@
+=== 1. Versions & Pre-staged Images ===
+v1.37.4
+Kubernetes v1.37.4
+  gitVersion: v1.37.4
+LICENSE README.md bandwidth bridge dhcp dummy firewall host-device host-local ipvlan loopback macvlan portmap ptp sbr static tap tuning vlan vrf 
+KUBELET_EXTRA_ARGS=--resolv-conf=/etc/resolv-kubelet.conf
+nameserver 198.18.0.53
+registry.k8s.io/kube-apiserver:v1.37.4
+registry.k8s.io/kube-controller-manager:v1.37.4
+registry.k8s.io/kube-scheduler:v1.37.4
+registry.k8s.io/kube-proxy:v1.37.4
+registry.k8s.io/coredns/coredns:v1.14.6
+registry.k8s.io/pause:3.10.2
+registry.k8s.io/etcd:3.7.0-0
+=== 2. kubeadm init ===
+[init] Using Kubernetes version: v1.37.4
+[preflight] Running pre-flight checks
+[preflight] Pulling images required for setting up a Kubernetes cluster
+[preflight] This might take a minute or two, depending on the speed of your internet connection
+[preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+[certs] Using certificateDir folder "/etc/kubernetes/pki"
+[certs] Generating "ca" certificate and key
+[certs] Generating "apiserver" certificate and key
+[certs] apiserver serving cert is signed for DNS names [kubeadm-cp kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local] and IPs [10.96.0.1 172.17.0.2]
+[certs] Generating "apiserver-kubelet-client" certificate and key
+[certs] Generating "front-proxy-ca" certificate and key
+[certs] Generating "front-proxy-client" certificate and key
+[certs] Generating "etcd/ca" certificate and key
+[certs] Generating "etcd/server" certificate and key
+[certs] etcd/server serving cert is signed for DNS names [kubeadm-cp localhost] and IPs [172.17.0.2 127.0.0.1 ::1]
+[certs] Generating "etcd/peer" certificate and key
+[certs] etcd/peer serving cert is signed for DNS names [kubeadm-cp localhost] and IPs [172.17.0.2 127.0.0.1 ::1]
+[certs] Generating "etcd/healthcheck-client" certificate and key
+[certs] Generating "apiserver-etcd-client" certificate and key
+[certs] Generating "sa" key and public key
+[kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+[kubeconfig] Writing "admin.conf" kubeconfig file
+[kubeconfig] Writing "super-admin.conf" kubeconfig file
+[kubeconfig] Writing "kubelet.conf" kubeconfig file
+[kubeconfig] Writing "controller-manager.conf" kubeconfig file
+[kubeconfig] Writing "scheduler.conf" kubeconfig file
+[etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"
+[control-plane] Using manifest folder "/etc/kubernetes/manifests"
+[control-plane] Creating static Pod manifest for "kube-apiserver"
+[control-plane] Creating static Pod manifest for "kube-controller-manager"
+[control-plane] Creating static Pod manifest for "kube-scheduler"
+[kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+[patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+[kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+[kubelet-start] Starting the kubelet
+[wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods from directory "/etc/kubernetes/manifests"
+[kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+[kubelet-check] The kubelet is healthy after 562.622µs
+[control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+[control-plane-check] Checking kube-apiserver at https://172.17.0.2:6443/livez
+[control-plane-check] Checking kube-controller-manager at https://127.0.0.1:10257/healthz
+[control-plane-check] Checking kube-scheduler at https://127.0.0.1:10259/livez
+[control-plane-check] kube-controller-manager is healthy after 2.389362ms
+[control-plane-check] kube-scheduler is healthy after 2.658876ms
+[control-plane-check] kube-apiserver is healthy after 1.501866047s
+[upload-config] Storing the configuration used in ConfigMap "kubeadm-config" in the "kube-system" Namespace
+[kubelet] Creating a ConfigMap "kubelet-config" in namespace kube-system with the configuration for the kubelets in the cluster
+[upload-certs] Skipping phase. Please see --upload-certs
+[mark-control-plane] Marking the node kubeadm-cp as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+[mark-control-plane] Marking the node kubeadm-cp as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+[bootstrap-token] Using token: v5px49.uz0svs670x4dbhu1
+[bootstrap-token] Configuring bootstrap tokens, cluster-info ConfigMap, RBAC Roles
+[bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to get nodes
+[bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to post CSRs in order for nodes to get long term certificate credentials
+[bootstrap-token] Configured RBAC rules to allow the csrapprover controller automatically approve CSRs from a Node Bootstrap Token
+[bootstrap-token] Configured RBAC rules to allow certificate rotation for all node client certificates in the cluster
+[bootstrap-token] Configured RBAC rules to allow the API server kubelet client certificate to access the kubelet API
+[bootstrap-token] Creating the "cluster-info" ConfigMap in the "kube-public" namespace
+[kubelet-finalize] Updating "/etc/kubernetes/kubelet.conf" to point to a rotatable kubelet client certificate and key
+[addons] Applied essential addon: CoreDNS
+[addons] Applied essential addon: kube-proxy
+
+Your Kubernetes control-plane has initialized successfully!
+
+To start using your cluster, you need to run the following as a regular user:
+
+  mkdir -p $HOME/.kube
+  sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+  sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+Alternatively, if you are the root user, you can run:
+
+  export KUBECONFIG=/etc/kubernetes/admin.conf
+
+You should now deploy a pod network to the cluster.
+Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+  https://kubernetes.io/docs/concepts/cluster-administration/addons/
+
+Then you can join any number of worker nodes by running the following on each as root:
+
+kubeadm join 172.17.0.2:6443 --token v5px49.uz0svs670x4dbhu1 \
+	--discovery-token-ca-cert-hash sha256:af4f74522ddb70eaba43159b53c14292015ac5d28e2f4732e56b5bea8aa33cb6 
+=== 3. Configure kubeconfig & inspect pre-CNI state ===
+total 24
+drwx------ 2 root root 4096 Jan  2 08:59 .
+drwxr-xr-x 4 root root 4096 Jan  2 08:59 ..
+-rw------- 1 root root 2588 Jan  2 08:59 etcd.yaml
+-rw------- 1 root root 3278 Jan  2 08:59 kube-apiserver.yaml
+-rw------- 1 root root 2563 Jan  2 08:59 kube-controller-manager.yaml
+-rw------- 1 root root 1726 Jan  2 08:59 kube-scheduler.yaml
+NAME         STATUS     ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   NotReady   control-plane   3s    v1.37.4   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+NAME                                 READY   STATUS    RESTARTS   AGE   IP       NODE         NOMINATED NODE   READINESS GATES
+etcd-kubeadm-cp                      0/1     Pending   0          1s    <none>   kubeadm-cp   <none>           <none>
+kube-apiserver-kubeadm-cp            0/1     Pending   0          1s    <none>   kubeadm-cp   <none>           <none>
+kube-controller-manager-kubeadm-cp   0/1     Pending   0          1s    <none>   kubeadm-cp   <none>           <none>
+kube-scheduler-kubeadm-cp            0/1     Pending   0          1s    <none>   kubeadm-cp   <none>           <none>
+Taints:             node-role.kubernetes.io/control-plane:NoSchedule
+  Ready            False   Sat, 02 Jan 2027 08:59:32 +0000   Sat, 02 Jan 2027 08:59:29 +0000   KubeletNotReady              container runtime network not ready: NetworkReady=false reason:NetworkPluginNotReady message:Network plugin returns error: cni plugin not initialized
+=== 4. Inspect Flannel host-gw config & apply CNI ===
+82:  net-conf.json: |
+83-    {
+84-      "Network": "10.244.0.0/16",
+85-      "EnableNFTables": false,
+86-      "Backend": {
+87-        "Type": "host-gw"
+88-      }
+89-    }
+90-kind: ConfigMap
+91-metadata:
+92-  labels:
+namespace/kube-flannel created
+serviceaccount/flannel created
+clusterrole.rbac.authorization.k8s.io/flannel created
+clusterrolebinding.rbac.authorization.k8s.io/flannel created
+configmap/kube-flannel-cfg created
+daemonset.apps/kube-flannel-ds created
+Waiting for daemon set spec update to be observed...
+Waiting for daemon set "kube-flannel-ds" rollout to finish: 0 of 1 updated pods are available...
+daemon set "kube-flannel-ds" successfully rolled out
+Waiting for deployment "coredns" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "coredns" rollout to finish: 1 of 2 updated replicas are available...
+deployment "coredns" successfully rolled out
+=== 5. Post-CNI Cluster Verification ===
+NAME         STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION      CONTAINER-RUNTIME
+kubeadm-cp   Ready    control-plane   31s   v1.37.4   172.17.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.12.115+ (amd64)   containerd://2.4.4
+NAMESPACE      NAME                                 READY   STATUS    RESTARTS   AGE   IP           NODE         NOMINATED NODE   READINESS GATES
+kube-flannel   kube-flannel-ds-n7drm                1/1     Running   0          21s   172.17.0.2   kubeadm-cp   <none>           <none>
+kube-system    coredns-559f6c778d-6lh2p             1/1     Running   0          21s   10.244.0.2   kubeadm-cp   <none>           <none>
+kube-system    coredns-559f6c778d-8gdkb             1/1     Running   0          21s   10.244.0.3   kubeadm-cp   <none>           <none>
+kube-system    etcd-kubeadm-cp                      1/1     Running   0          29s   172.17.0.2   kubeadm-cp   <none>           <none>
+kube-system    kube-apiserver-kubeadm-cp            1/1     Running   0          29s   172.17.0.2   kubeadm-cp   <none>           <none>
+kube-system    kube-controller-manager-kubeadm-cp   1/1     Running   0          29s   172.17.0.2   kubeadm-cp   <none>           <none>
+kube-system    kube-proxy-qjc25                     1/1     Running   0          21s   172.17.0.2   kubeadm-cp   <none>           <none>
+kube-system    kube-scheduler-kubeadm-cp            1/1     Running   0          29s   172.17.0.2   kubeadm-cp   <none>           <none>
+total 12
+drwx------ 2 root root 4096 Jan  2 08:59 .
+drwxr-xr-x 3 root root 4096 Jan  2 08:52 ..
+-rw-r--r-- 1 root root  292 Jan  2 08:59 10-flannel.conflist
+{
+  "name": "cbr0",
+  "cniVersion": "1.0.0",
+  "plugins": [
+    {
+      "type": "flannel",
+      "delegate": {
+        "hairpinMode": true,
+        "isDefaultGateway": true
+      }
+    },
+    {
+      "type": "portmap",
+      "capabilities": {
+        "portMappings": true
+      }
+    }
+  ]
+}
+8: cni0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    inet 10.244.0.1/24 brd 10.244.0.255 scope global cni0
+       valid_lft forever preferred_lft forever
+default via 172.17.0.1 dev eth0 
+10.244.0.0/24 dev cni0 proto kernel scope link src 10.244.0.1 
+172.17.0.0/16 dev eth0 proto kernel scope link src 172.17.0.2 
+=== 6. In-Cluster Pod & CoreDNS Verification ===
+error: Invalid JSON Patch
+Error from server (NotFound): pods "netcheck" not found
+Error from server (NotFound): pods "netcheck" not found
+Error from server (NotFound): pods "netcheck" not found
+Error from server (NotFound): pods "netcheck" not found
+pod/netcheck created
+pod/netcheck condition met
+NAME       READY   STATUS    RESTARTS   AGE   IP           NODE         NOMINATED NODE   READINESS GATES
+netcheck   1/1     Running   0          1s    10.244.0.4   kubeadm-cp   <none>           <none>
+Server:		10.96.0.10
+Address:	10.96.0.10:53
+
+Name:	kubernetes.default.svc.cluster.local
+Address: 10.96.0.1
+
+
+NAMESPACE     NAME         TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)                  AGE
+default       kubernetes   ClusterIP   10.96.0.1    <none>        443/TCP                  43s
+kube-system   kube-dns     ClusterIP   10.96.0.10   <none>        53/UDP,53/TCP,9153/TCP   42s
+[+]poststarthook/apiservice-status-local-available-controller ok
+[+]poststarthook/apiservice-status-remote-available-controller ok
+[+]poststarthook/apiservice-registration-controller ok
+[+]poststarthook/apiservice-discovery-controller ok
+[+]poststarthook/kube-apiserver-autoregistration ok
+[+]autoregister-completion ok
+[+]poststarthook/apiservice-openapi-controller ok
+[+]poststarthook/apiservice-openapiv3-controller ok
+[+]shutdown ok
+readyz check passed
+pod "netcheck" deleted from default namespace

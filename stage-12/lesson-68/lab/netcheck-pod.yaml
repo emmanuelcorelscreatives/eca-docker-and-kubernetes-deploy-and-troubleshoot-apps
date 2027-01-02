@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netcheck
+spec:
+  restartPolicy: Never
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+  containers:
+    - name: busybox
+      image: busybox:1.37
+      imagePullPolicy: Never
+      command: ["sleep", "120"]
