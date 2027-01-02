@@ -2606,3 +2606,107 @@ kubectl get pods -n drill-lab -o wide
 catalog-schedulable has the same image and requests but no nodeSelector. The claim is bound, the quota accepted the smaller request, and the Pod without the unmatched selector was scheduled. Confirm each fix on the object that failed, not only by applying a change.
 
 The Stage 10 challenge is in stage-10/lesson-59/challenge/README.md. The solution is in stage-10/lesson-59/solution/README.md.
+
+## Lesson 60 Blue/Green and Canary Deployments with Services, Labels and Gateway Traffic
+
+Lesson 60 uses the fluency kind cluster and /tmp/l31-kubeconfig. Namespace release-lab. Blue runs catalog-api:3.1.0 with the label version=blue. Green runs catalog-api:3.2.0 with the label version=green. Both Deployments also carry app=catalog. This lesson opens Stage 11.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-11/lesson-60
+kubectl apply -f namespace.yaml
+kubectl apply -f blue.yaml
+kubectl apply -f green.yaml
+kubectl apply -f client.yaml
+kubectl rollout status deployment/catalog-blue -n release-lab --timeout=90s
+kubectl rollout status deployment/catalog-green -n release-lab --timeout=90s
+kubectl get deploy,pods -n release-lab --show-labels
+# catalog-blue version=blue, catalog-api:3.1.0
+# catalog-green version=green, catalog-api:3.2.0
+```
+
+Blue and green run at the same time. The version label is what later Services and routes use to choose one Deployment or both. The client Pod is only a place to send requests from inside the cluster.
+
+### Point the live Service at blue
+
+```bash
+nl -ba live-blue.yaml
+# selector app: catalog, version: blue
+kubectl apply -f live-blue.yaml
+kubectl get service catalog-live -n release-lab --show-labels
+kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live
+kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-...", "items": 3}
+```
+
+catalog-live is the stable name clients call. Its selector includes version=blue, so the EndpointSlice lists only blue Pods. The response version 3.1.0 confirms that blue is live. Green can be running and still receive no live traffic.
+
+### Switch the live Service to green and roll back
+
+```bash
+nl -ba live-green.yaml
+# selector app: catalog, version: green
+kubectl apply -f live-green.yaml && sleep 2
+kubectl get service catalog-live -n release-lab --show-labels
+kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live
+kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live; echo
+# {"service": "catalog-api", "version": "3.2.0", "host": "catalog-green-...", "items": 3}
+kubectl apply -f live-blue.yaml && sleep 2
+kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-...", "items": 3}
+```
+
+The Service name does not change. Only the selector changes, from version=blue to version=green. Endpoints can lag the selector by a moment, so wait briefly before judging the response. After the switch, the response is version 3.2.0 from catalog-green. Applying live-blue.yaml again points catalog-live back at blue, and the response returns to version 3.1.0. That is the blue/green rollback: the previous selector is one apply away.
+
+### Share traffic with a canary Service
+
+```bash
+nl -ba shared-service.yaml
+# selector app: catalog
+kubectl apply -f shared-service.yaml
+kubectl scale deployment/catalog-blue -n release-lab --replicas=4
+kubectl scale deployment/catalog-green -n release-lab --replicas=1
+kubectl get deploy -n release-lab
+# catalog-blue 4/4, catalog-green 1/1
+kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-shared
+# five addresses
+for i in $(seq 1 16); do kubectl exec -n release-lab release-client -- wget -qO- http://catalog-shared; echo; done
+# responses include version 3.1.0 and version 3.2.0
+```
+
+catalog-shared selects app=catalog and does not select a version, so both blue and green Pods are endpoints. Four blue Pods and one green Pod make five ready endpoints. The share follows those ready Pods, so about one fifth of requests can reach green. Each request is chosen from the endpoints, so a short sample can differ from that ratio. A canary does not switch every request at once. Both versions stay in the path.
+
+### Send Gateway traffic to blue
+
+```bash
+kubectl apply -f blue-service.yaml
+kubectl apply -f green-service.yaml
+kubectl apply -f gateway.yaml
+kubectl get gateway -n release-lab
+kubectl apply -f route-blue.yaml
+nl -ba route-blue.yaml
+# backendRefs catalog-blue weight 100
+# catalog-blue weight=100
+# Gateway response: {"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-...", "items": 3}
+```
+
+catalog-blue and catalog-green are separate Services, each selecting one version. release-gateway uses GatewayClass eg and one HTTP listener on port 80. The route catalog-release attaches to that Gateway and sends weight 100 to catalog-blue. The Gateway response is version 3.1.0 from catalog-blue, even though green Pods are running. Wait until the Gateway proxy Pod exists and is Ready before sending the first request.
+
+### Shift Gateway weights to green
+
+```bash
+nl -ba route-canary.yaml
+# catalog-blue weight 80, catalog-green weight 20
+kubectl apply -f route-canary.yaml && sleep 3
+# catalog-blue weight=80
+# catalog-green weight=20
+# twenty Gateway requests: most version 3.1.0, a smaller share version 3.2.0
+nl -ba route-green.yaml
+# catalog-green weight 100
+kubectl apply -f route-green.yaml && sleep 3
+# the next requests all return version 3.2.0 from catalog-green
+```
+
+The Gateway weight, not the replica count, decides this split. Weight 80 and weight 20 keep both versions in the path, which is a canary. A sample of twenty requests shows both versions, and the exact counts can differ from the weights. When the new version is healthy, weight 100 on catalog-green completes the release, and the next requests all return version 3.2.0.
+
+A blue/green release changes who is live by changing one Service selector. A canary keeps both versions available and moves only a share of the traffic. Read the version in the response before you call either release complete.

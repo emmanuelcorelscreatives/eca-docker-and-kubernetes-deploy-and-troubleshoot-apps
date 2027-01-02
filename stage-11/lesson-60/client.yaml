@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: release-client
+  namespace: release-lab
+spec:
+  containers:
+    - name: client
+      image: catalog-api:3.2.0
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "3600"]

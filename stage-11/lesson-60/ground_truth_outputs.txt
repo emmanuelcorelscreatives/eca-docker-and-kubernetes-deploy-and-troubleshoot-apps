@@ -1,0 +1,486 @@
+Lesson 60 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== kubectl delete namespace release-lab --ignore-not-found --wait=true =====
+
+$ kubectl delete namespace release-lab --ignore-not-found --wait=true
+namespace "release-lab" deleted
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/release-lab created
+
+[exit 0]
+
+===== kubectl apply -f blue.yaml =====
+
+$ kubectl apply -f blue.yaml
+deployment.apps/catalog-blue created
+
+[exit 0]
+
+===== kubectl apply -f green.yaml =====
+
+$ kubectl apply -f green.yaml
+deployment.apps/catalog-green created
+
+[exit 0]
+
+===== kubectl apply -f client.yaml =====
+
+$ kubectl apply -f client.yaml
+pod/release-client created
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-blue -n release-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-blue -n release-lab --timeout=90s
+Waiting for deployment "catalog-blue" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "catalog-blue" rollout to finish: 1 of 2 updated replicas are available...
+deployment "catalog-blue" successfully rolled out
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-green -n release-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-green -n release-lab --timeout=90s
+Waiting for deployment "catalog-green" rollout to finish: 1 of 2 updated replicas are available...
+deployment "catalog-green" successfully rolled out
+
+[exit 0]
+
+===== kubectl get deploy,pods -n release-lab --show-labels =====
+
+$ kubectl get deploy,pods -n release-lab --show-labels
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE   LABELS
+deployment.apps/catalog-blue    2/2     2            2           1s    <none>
+deployment.apps/catalog-green   2/2     2            2           1s    <none>
+
+NAME                                 READY   STATUS    RESTARTS   AGE   LABELS
+pod/catalog-blue-6994fbc46d-l2ktt    1/1     Running   0          1s    app=catalog,pod-template-hash=6994fbc46d,version=blue
+pod/catalog-blue-6994fbc46d-s68hc    1/1     Running   0          1s    app=catalog,pod-template-hash=6994fbc46d,version=blue
+pod/catalog-green-7979895577-467lx   1/1     Running   0          1s    app=catalog,pod-template-hash=7979895577,version=green
+pod/catalog-green-7979895577-bkvs2   1/1     Running   0          1s    app=catalog,pod-template-hash=7979895577,version=green
+pod/release-client                   1/1     Running   0          1s    <none>
+
+[exit 0]
+
+===== nl -ba live-blue.yaml =====
+
+$ nl -ba live-blue.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: catalog-live
+     5	  namespace: release-lab
+     6	spec:
+     7	  selector:
+     8	    app: catalog
+     9	    version: blue
+    10	  ports:
+    11	    - name: http
+    12	      port: 80
+    13	      targetPort: 8080
+
+[exit 0]
+
+===== kubectl apply -f live-blue.yaml =====
+
+$ kubectl apply -f live-blue.yaml
+service/catalog-live created
+
+[exit 0]
+
+===== kubectl get service catalog-live -n release-lab -o wide =====
+
+$ kubectl get service catalog-live -n release-lab -o wide
+NAME           TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+catalog-live   ClusterIP   10.96.80.146   <none>        80/TCP    0s    app=catalog,version=blue
+
+[exit 0]
+
+===== kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live =====
+
+$ kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live
+NAME                 ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+catalog-live-vkvb8   IPv4          8080    10.244.0.45,10.244.0.46   0s
+
+[exit 0]
+
+===== kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live =====
+
+$ kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+
+[exit 0]
+
+===== nl -ba live-green.yaml =====
+
+$ nl -ba live-green.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: catalog-live
+     5	  namespace: release-lab
+     6	spec:
+     7	  selector:
+     8	    app: catalog
+     9	    version: green
+    10	  ports:
+    11	    - name: http
+    12	      port: 80
+    13	      targetPort: 8080
+
+[exit 0]
+
+===== kubectl apply -f live-green.yaml =====
+
+$ kubectl apply -f live-green.yaml
+service/catalog-live configured
+
+[exit 0]
+
+===== kubectl get service catalog-live -n release-lab -o wide =====
+
+$ kubectl get service catalog-live -n release-lab -o wide
+NAME           TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+catalog-live   ClusterIP   10.96.80.146   <none>        80/TCP    1s    app=catalog,version=green
+
+[exit 0]
+
+===== kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live =====
+
+$ kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-live
+NAME                 ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+catalog-live-vkvb8   IPv4          8080    10.244.0.49,10.244.0.50   1s
+
+[exit 0]
+
+===== kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live =====
+
+$ kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+
+[exit 0]
+
+===== kubectl apply -f live-blue.yaml =====
+
+$ kubectl apply -f live-blue.yaml
+service/catalog-live configured
+
+[exit 0]
+
+===== kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live =====
+
+$ kubectl exec -n release-lab release-client -- wget -qO- http://catalog-live
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+
+[exit 0]
+
+===== nl -ba shared-service.yaml =====
+
+$ nl -ba shared-service.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: catalog-shared
+     5	  namespace: release-lab
+     6	spec:
+     7	  selector:
+     8	    app: catalog
+     9	  ports:
+    10	    - name: http
+    11	      port: 80
+    12	      targetPort: 8080
+
+[exit 0]
+
+===== kubectl apply -f shared-service.yaml =====
+
+$ kubectl apply -f shared-service.yaml
+service/catalog-shared created
+
+[exit 0]
+
+===== kubectl scale deployment/catalog-blue -n release-lab --replicas=4 =====
+
+$ kubectl scale deployment/catalog-blue -n release-lab --replicas=4
+deployment.apps/catalog-blue scaled
+
+[exit 0]
+
+===== kubectl scale deployment/catalog-green -n release-lab --replicas=1 =====
+
+$ kubectl scale deployment/catalog-green -n release-lab --replicas=1
+deployment.apps/catalog-green scaled
+
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-blue -n release-lab --timeout=60s =====
+
+$ kubectl rollout status deployment/catalog-blue -n release-lab --timeout=60s
+Waiting for deployment "catalog-blue" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "catalog-blue" rollout to finish: 3 of 4 updated replicas are available...
+deployment "catalog-blue" successfully rolled out
+
+[exit 0]
+
+===== kubectl get deploy -n release-lab =====
+
+$ kubectl get deploy -n release-lab
+NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-blue    4/4     4            4           3s
+catalog-green   1/1     1            1           3s
+
+[exit 0]
+
+===== kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-shared =====
+
+$ kubectl get endpointslice -n release-lab -l kubernetes.io/service-name=catalog-shared
+NAME                   ADDRESSTYPE   PORTS   ENDPOINTS                                         AGE
+catalog-shared-gh9dv   IPv4          8080    10.244.0.45,10.244.0.46,10.244.0.49 + 2 more...   1s
+
+[exit 0]
+
+===== for i in 1 2 3 4 5 6 7 8; do kubectl exec -n release-lab release-client -- wget -qO- http://catalog-shared; echo; done =====
+
+$ for i in 1 2 3 4 5 6 7 8; do kubectl exec -n release-lab release-client -- wget -qO- http://catalog-shared; echo; done
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-s68hc", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-s68hc", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-xdm8t", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+{"service": "catalog-api", "version": "3.1.0", "host": "catalog-blue-6994fbc46d-l2ktt", "items": 3}
+
+[exit 0]
+
+===== kubectl apply -f blue-service.yaml =====
+
+$ kubectl apply -f blue-service.yaml
+service/catalog-blue created
+
+[exit 0]
+
+===== kubectl apply -f green-service.yaml =====
+
+$ kubectl apply -f green-service.yaml
+service/catalog-green created
+
+[exit 0]
+
+===== kubectl apply -f gateway.yaml =====
+
+$ kubectl apply -f gateway.yaml
+gateway.gateway.networking.k8s.io/release-gateway created
+
+[exit 0]
+
+===== kubectl get gateway -n release-lab =====
+
+$ kubectl get gateway -n release-lab
+NAME              CLASS   ADDRESS   PROGRAMMED   AGE
+release-gateway   eg                False        0s
+
+[exit 0]
+
+===== kubectl apply -f route-blue.yaml =====
+
+$ kubectl apply -f route-blue.yaml
+httproute.gateway.networking.k8s.io/catalog-release created
+
+[exit 0]
+
+===== nl -ba route-blue.yaml =====
+
+$ nl -ba route-blue.yaml
+     1	apiVersion: gateway.networking.k8s.io/v1
+     2	kind: HTTPRoute
+     3	metadata:
+     4	  name: catalog-release
+     5	  namespace: release-lab
+     6	spec:
+     7	  parentRefs:
+     8	    - name: release-gateway
+     9	  rules:
+    10	    - backendRefs:
+    11	        - name: catalog-blue
+    12	          port: 80
+    13	          weight: 100
+
+[exit 0]
+
+===== kubectl get httproute catalog-release -n release-lab -o yaml =====
+
+$ kubectl get httproute catalog-release -n release-lab -o yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"gateway.networking.k8s.io/v1","kind":"HTTPRoute","metadata":{"annotations":{},"name":"catalog-release","namespace":"release-lab"},"spec":{"parentRefs":[{"name":"release-gateway"}],"rules":[{"backendRefs":[{"name":"catalog-blue","port":80,"weight":100}]}]}}
+  creationTimestamp: "2027-01-02T01:22:58Z"
+  generation: 1
+  name: catalog-release
+  namespace: release-lab
+  resourceVersion: "213540"
+  uid: 07c77122-517f-48fd-91da-f8c903c76a84
+spec:
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: release-gateway
+  rules:
+  - backendRefs:
+    - group: ""
+      kind: Service
+      name: catalog-blue
+      port: 80
+      weight: 100
+    matches:
+    - path:
+        type: PathPrefix
+        value: /
+status:
+  parents:
+  - conditions:
+    - lastTransitionTime: "2027-01-02T01:22:58Z"
+      message: Route is accepted
+      observedGeneration: 1
+      reason: Accepted
+      status: "True"
+      type: Accepted
+    - lastTransitionTime: "2027-01-02T01:22:58Z"
+      message: Resolved all the Object references for the Route
+      observedGeneration: 1
+      reason: ResolvedRefs
+      status: "True"
+      type: ResolvedRefs
+    controllerName: gateway.envoyproxy.io/gatewayclass-controller
+    parentRef:
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      name: release-gateway
+
+[exit 0]
+
+===== export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; echo $GW; kubectl exec -n release-lab release-client -- wget -qO- http://$GW =====
+
+$ export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; echo $GW; kubectl exec -n release-lab release-client -- wget -qO- http://$GW
+envoy-release-lab-release-gateway-6695332c.envoy-gateway-system.svc.cluster.local
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+[exit 1]
+
+===== nl -ba route-canary.yaml =====
+
+$ nl -ba route-canary.yaml
+     1	apiVersion: gateway.networking.k8s.io/v1
+     2	kind: HTTPRoute
+     3	metadata:
+     4	  name: catalog-release
+     5	  namespace: release-lab
+     6	spec:
+     7	  parentRefs:
+     8	    - name: release-gateway
+     9	  rules:
+    10	    - backendRefs:
+    11	        - name: catalog-blue
+    12	          port: 80
+    13	          weight: 80
+    14	        - name: catalog-green
+    15	          port: 80
+    16	          weight: 20
+
+[exit 0]
+
+===== kubectl apply -f route-canary.yaml =====
+
+$ kubectl apply -f route-canary.yaml
+httproute.gateway.networking.k8s.io/catalog-release configured
+
+[exit 0]
+
+===== sleep 2 =====
+
+$ sleep 2
+
+
+[exit 0]
+
+===== kubectl get httproute catalog-release -n release-lab -o jsonpath='{range .spec.rules[0].backendRefs[*]}{.name} weight={.weight}{"\n"}{end}' =====
+
+$ kubectl get httproute catalog-release -n release-lab -o jsonpath='{range .spec.rules[0].backendRefs[*]}{.name} weight={.weight}{"\n"}{end}'
+catalog-blue weight=80
+catalog-green weight=20
+
+[exit 0]
+
+===== export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; for i in $(seq 1 20); do kubectl exec -n release-lab release-client -- wget -qO- http://$GW; echo; done | sed 's/.*"version": "\([^"]*\)".*/\1/' | sort | uniq -c =====
+
+$ export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; for i in $(seq 1 20); do kubectl exec -n release-lab release-client -- wget -qO- http://$GW; echo; done | sed 's/.*"version": "\([^"]*\)".*/\1/' | sort | uniq -c
+      6 
+     12 3.1.0
+      2 3.2.0
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+wget: can't connect to remote host (10.96.136.138): Connection refused
+command terminated with exit code 1
+[exit 0]
+
+===== nl -ba route-green.yaml =====
+
+$ nl -ba route-green.yaml
+     1	apiVersion: gateway.networking.k8s.io/v1
+     2	kind: HTTPRoute
+     3	metadata:
+     4	  name: catalog-release
+     5	  namespace: release-lab
+     6	spec:
+     7	  parentRefs:
+     8	    - name: release-gateway
+     9	  rules:
+    10	    - backendRefs:
+    11	        - name: catalog-green
+    12	          port: 80
+    13	          weight: 100
+
+[exit 0]
+
+===== kubectl apply -f route-green.yaml =====
+
+$ kubectl apply -f route-green.yaml
+httproute.gateway.networking.k8s.io/catalog-release configured
+
+[exit 0]
+
+===== sleep 2 =====
+
+$ sleep 2
+
+
+[exit 0]
+
+===== export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; for i in 1 2 3 4; do kubectl exec -n release-lab release-client -- wget -qO- http://$GW; echo; done =====
+
+$ export GW=$(kubectl get svc -n envoy-gateway-system -o name | grep release-gateway | sed 's|service/||').envoy-gateway-system.svc.cluster.local; for i in 1 2 3 4; do kubectl exec -n release-lab release-client -- wget -qO- http://$GW; echo; done
+{"service": "catalog-api", "version": "3.2.0", "host": "catalog-green-7979895577-bkvs2", "items": 3}
+{"service": "catalog-api", "version": "3.2.0", "host": "catalog-green-7979895577-bkvs2", "items": 3}
+{"service": "catalog-api", "version": "3.2.0", "host": "catalog-green-7979895577-bkvs2", "items": 3}
+{"service": "catalog-api", "version": "3.2.0", "host": "catalog-green-7979895577-bkvs2", "items": 3}
+
+[exit 0]
+

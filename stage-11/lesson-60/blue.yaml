@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-blue
+  namespace: release-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: catalog
+        version: blue
+    spec:
+      containers:
+        - name: catalog-api
+          image: catalog-api:3.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "3.1.0"
