@@ -3321,3 +3321,204 @@ kubectl get drillitems -n drill66-lab
 ```
 
 The CRD is marked for deletion, but DrillItem catalog-item still has finalizer academy.example/hold. That finalizer holds the custom resource, so the CRD stays terminating. Removing the finalizer lets the custom resource go, and the CRD deletion finishes.
+---
+
+## Lesson 67: Prepare Linux Nodes for kubeadm: Runtime, Swap, Kernel Modules and sysctls
+
+Prepare the isolated control-plane node `kubeadm-cp` with containerd 2.4.4, runc 1.6.1, systemd cgroups, swap off, and bridge/forwarding sysctls before running `kubeadm init`.
+
+### Verify staged packages and install containerd 2.4.4 and runc 1.6.1
+
+```bash
+ls -lh /root/packages
+# containerd-2.4.4-linux-amd64.tar.gz, containerd.service, kubeadm, kubectl, kubelet, runc.amd64
+tar -C /usr/local -xzf /root/packages/containerd-2.4.4-linux-amd64.tar.gz
+install -m 0755 /root/packages/runc.amd64 /usr/local/sbin/runc
+install -m 0644 /root/packages/containerd.service /etc/systemd/system/containerd.service
+containerd --version
+# containerd github.com/containerd/containerd/v2 v2.4.4
+runc --version
+# runc version 1.6.1
+```
+
+Kubernetes 1.35 was the last release supporting containerd 1.x. Installing containerd 2.4.4 and runc 1.6.1 aligns the node with Kubernetes 1.38.0.
+
+### Configure SystemdCgroup and verify kernel sysctls and swap
+
+```bash
+mkdir -p /etc/containerd
+containerd config default > /etc/containerd/config.toml
+sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+grep -n "SystemdCgroup" /etc/containerd/config.toml
+# SystemdCgroup = true
+systemctl daemon-reload && systemctl enable --now containerd
+systemctl is-active containerd && systemctl is-enabled containerd
+# active / enabled
+swapon --show
+# (empty — swap disabled)
+sysctl net.bridge.bridge-nf-call-iptables net.bridge.bridge-nf-call-ip6tables net.ipv4.ip_forward
+# all 1
+```
+
+Setting `SystemdCgroup = true` ensures containerd and kubelet share the same cgroup driver. Keeping swap disabled prevents kubelet preflight failure, and the sysctls enable pod bridge filtering and IPv4 forwarding.
+
+---
+
+## Lesson 68: Build a Kubernetes Cluster with kubeadm and Install a CNI Plugin
+
+Initialize `kubeadm-cp` on Kubernetes v1.37.4 (keeping v1.38.0 binaries staged in `/root/k8s-1.38.0` for Lesson 70) and install Flannel v0.29.0 with the `host-gw` backend.
+
+### Verify staged v1.37.4 binaries, CNI plugins, and kubelet resolver
+
+```bash
+kubeadm version -o short && kubelet --version
+# v1.37.4 / Kubernetes v1.37.4
+ls /opt/cni/bin
+# bandwidth bridge dhcp dummy firewall host-device host-local ipvlan loopback macvlan portmap ptp ...
+cat /etc/default/kubelet
+# KUBELET_EXTRA_ARGS=--resolv-conf=/etc/resolv-kubelet.conf
+cat /etc/resolv-kubelet.conf
+# nameserver 198.18.0.53
+```
+
+Pointing kubelet at `/etc/resolv-kubelet.conf` avoids CoreDNS crash-looping on Docker's loopback `127.0.0.11` resolver, and extracting the reference CNI plugins v1.10.0 ensures `bridge` and `host-local` exist in `/opt/cni/bin`.
+
+### Initialize the control plane and install Flannel host-gw
+
+```bash
+kubeadm init --kubernetes-version=v1.37.4 --pod-network-cidr=10.244.0.0/16 --apiserver-advertise-address=172.17.0.2
+# Your Kubernetes control-plane has initialized successfully!
+export KUBECONFIG=/etc/kubernetes/admin.conf
+kubectl apply -f /root/flannel-host-gw.yaml
+kubectl get nodes -o wide
+# kubeadm-cp   Ready   control-plane   v1.37.4   172.17.0.2   containerd://2.4.4
+kubectl get pods -A -o wide
+# kube-flannel, coredns, etcd, kube-apiserver, kube-controller-manager, kube-proxy, kube-scheduler all 1/1 Running
+```
+
+`--pod-network-cidr=10.244.0.0/16` matches Flannel's subnet allocation. Using `host-gw` creates direct Layer 2 routes across the shared bridge so pods communicate without VXLAN encapsulation.
+
+---
+
+## Lesson 69: Join Worker Nodes, Manage kubeadm Certificates and Reset a Node Safely
+
+Join spare worker `kubeadm-w3` (`172.17.0.5`), prove cross-node DNS and Service networking, inspect kubeadm certificates, and safely cordon, drain, reset, and remove `kubeadm-w3`.
+
+### Generate a join command and join kubeadm-w3
+
+```bash
+# On kubeadm-cp:
+kubeadm token create --print-join-command
+# kubeadm join 172.17.0.2:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
+
+# On kubeadm-w3:
+kubeadm join 172.17.0.2:6443 --token <token> --discovery-token-ca-cert-hash sha256:<hash>
+# This node has joined the cluster!
+```
+
+`kubeadm token create --print-join-command` creates a short-lived bootstrap token and prints the SHA-256 CA pin so the worker verifies the control plane's identity before joining.
+
+### Verify worker networking and inspect kubeadm certificates
+
+```bash
+kubectl get nodes -o wide
+# kubeadm-cp, kubeadm-w2, kubeadm-w3 all Ready on v1.37.4
+kubectl run netcheck --image=docker.io/library/busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never \
+  --overrides='{"spec":{"nodeName":"kubeadm-w3"}}' -- \
+  sh -c 'nslookup kubernetes.default.svc.cluster.local && wget -qO- --no-check-certificate https://10.96.0.1:443/healthz && echo'
+kubectl logs netcheck
+# resolves kubernetes.default.svc.cluster.local -> 10.96.0.1 via 10.96.0.10:53, prints ok
+kubectl delete pod netcheck
+
+kubeadm certs check-expiration
+# leaf certificates expire in 364d (Jan 02, 2028); CAs expire in 9y (Dec 30, 2036)
+```
+
+Running `netcheck` pinned to `kubeadm-w3` proves Flannel routing, `kube-proxy` nftables Service rules, and CoreDNS all work from the newly joined node.
+
+### Safely cordon, drain, reset, and delete kubeadm-w3
+
+```bash
+kubectl cordon kubeadm-w3
+kubectl drain kubeadm-w3 --ignore-daemonsets --delete-emptydir-data
+# On kubeadm-w3:
+kubeadm reset -f
+# Back on kubeadm-cp:
+kubectl delete node kubeadm-w3
+kubectl get nodes -o wide
+# kubeadm-cp and kubeadm-w2 remain Ready on v1.37.4
+```
+
+Cordoning prevents new scheduling, draining evicts workloads gracefully, `kubeadm reset -f` cleans local node state and certificates, and `kubectl delete node` removes the stale Node object from etcd.
+
+---
+
+## Lesson 70: Upgrade a kubeadm Cluster One Minor Version at a Time
+
+Upgrade the two-node cluster (`kubeadm-cp` and `kubeadm-w2`) from Kubernetes `v1.37.4` to `v1.38.0` in the official kubeadm upgrade order.
+
+### Inspect starting v1.37.4 cluster, upgrade kubeadm, and run kubeadm upgrade plan
+
+```bash
+kubectl get nodes -o wide
+# kubeadm-cp (172.17.0.2) and kubeadm-w2 (172.17.0.4) Ready on v1.37.4, containerd://2.4.4
+kubectl version
+# Client Version: v1.37.4 / Server Version: v1.37.4
+ls -lh /root/k8s-1.38.0
+# kubeadm, kubectl, kubelet staged on both nodes
+
+install -m 0755 /root/k8s-1.38.0/kubeadm /usr/local/bin/kubeadm && kubeadm version -o short
+# v1.38.0
+kubeadm upgrade plan v1.38.0
+# kube-apiserver, kube-controller-manager, kube-scheduler, kube-proxy: v1.37.4 -> v1.38.0
+# CoreDNS: v1.14.6 -> v1.15.0 | etcd: 3.7.0-0 -> 3.7.3-0 | MANUAL UPGRADE REQUIRED: no
+```
+
+Always upgrade `kubeadm` first and run `kubeadm upgrade plan` before changing anything so you verify target versions, etcd/CoreDNS upgrades, and component config compatibility.
+
+### Apply the control-plane upgrade, then drain and upgrade kubelet and kubectl on kubeadm-cp
+
+```bash
+kubeadm upgrade apply v1.38.0 --yes
+# [upgrade] SUCCESS! A control plane node of your cluster was upgraded to "v1.38.0".
+# Automatically upgrades etcd, apiserver, controller-manager, scheduler, CoreDNS, kube-proxy (preserving mode: nftables) and renews leaf certs.
+
+kubectl drain kubeadm-cp --ignore-daemonsets --delete-emptydir-data
+systemctl stop kubelet && install -m 0755 /root/k8s-1.38.0/kubelet /usr/local/bin/kubelet \
+  && install -m 0755 /root/k8s-1.38.0/kubectl /usr/local/bin/kubectl \
+  && systemctl daemon-reload && systemctl start kubelet
+kubectl uncordon kubeadm-cp
+kubectl get nodes -o wide
+# kubeadm-cp Ready v1.38.0 | kubeadm-w2 Ready v1.37.4 (valid one-minor version skew)
+```
+
+### Upgrade worker node kubeadm-w2 and verify the completed v1.38.0 cluster
+
+```bash
+# On kubeadm-w2:
+install -m 0755 /root/k8s-1.38.0/kubeadm /usr/local/bin/kubeadm && kubeadm version -o short
+kubeadm upgrade node
+
+# From kubeadm-cp:
+kubectl drain kubeadm-w2 --ignore-daemonsets --delete-emptydir-data
+
+# On kubeadm-w2:
+systemctl stop kubelet && install -m 0755 /root/k8s-1.38.0/kubelet /usr/local/bin/kubelet \
+  && install -m 0755 /root/k8s-1.38.0/kubectl /usr/local/bin/kubectl \
+  && systemctl daemon-reload && systemctl start kubelet
+
+# From kubeadm-cp:
+kubectl uncordon kubeadm-w2
+kubectl get nodes -o wide && kubectl version && kubectl get pods -A -o wide
+# Both nodes Ready on v1.38.0; Client & Server v1.38.0; all 10 pods 1/1 Running
+kubeadm certs check-expiration
+# All leaf certs renewed to exact upgrade timestamp + 1 year
+kubectl run upgcheck --image=docker.io/library/busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never \
+  --overrides='{"spec":{"nodeName":"kubeadm-w2"}}' -- \
+  sh -c 'nslookup kubernetes.default.svc.cluster.local && wget -qO- --no-check-certificate https://10.96.0.1:443/healthz && echo'
+kubectl get pod upgcheck -o wide && kubectl logs upgcheck
+# resolves 10.96.0.1 via 10.96.0.10:53 and prints ok
+kubectl delete pod upgcheck
+```
+
+Workers always run `kubeadm upgrade node` (never `upgrade apply`), followed by draining, upgrading `kubelet` and `kubectl`, restarting `kubelet`, and uncordoning.
