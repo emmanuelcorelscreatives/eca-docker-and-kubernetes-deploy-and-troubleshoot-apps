@@ -1,0 +1,564 @@
+Lesson 61 ground truth
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== kubectl delete namespace kustomize-lab --ignore-not-found --wait=true =====
+
+$ kubectl delete namespace kustomize-lab --ignore-not-found --wait=true
+namespace "kustomize-lab" deleted
+
+[exit 0]
+
+===== ls -la =====
+
+$ ls -la
+total 24
+drwxr-xr-x 4 box box 4096 Jan  2 02:08 .
+drwxr-xr-x 8 box box 4096 Jan  2 02:08 ..
+drwxr-xr-x 2 box box 4096 Jan  2 02:07 base
+-rw-r--r-- 1 box box  226 Jan  2 02:08 client.yaml
+-rw-r--r-- 1 box box   63 Jan  2 02:07 namespace.yaml
+drwxr-xr-x 5 box box 4096 Jan  2 02:07 overlays
+
+[exit 0]
+
+===== ls -la base =====
+
+$ ls -la base
+total 20
+drwxr-xr-x 2 box box 4096 Jan  2 02:07 .
+drwxr-xr-x 4 box box 4096 Jan  2 02:08 ..
+-rw-r--r-- 1 box box  556 Jan  2 02:07 deployment.yaml
+-rw-r--r-- 1 box box  112 Jan  2 02:07 kustomization.yaml
+-rw-r--r-- 1 box box  154 Jan  2 02:07 service.yaml
+
+[exit 0]
+
+===== nl -ba base/kustomization.yaml =====
+
+$ nl -ba base/kustomization.yaml
+     1	apiVersion: kustomize.config.k8s.io/v1beta1
+     2	kind: Kustomization
+     3	resources:
+     4	  - deployment.yaml
+     5	  - service.yaml
+
+[exit 0]
+
+===== nl -ba base/deployment.yaml =====
+
+$ nl -ba base/deployment.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog
+     5	  labels:
+     6	    app: catalog
+     7	spec:
+     8	  replicas: 1
+     9	  selector:
+    10	    matchLabels:
+    11	      app: catalog
+    12	  template:
+    13	    metadata:
+    14	      labels:
+    15	        app: catalog
+    16	    spec:
+    17	      containers:
+    18	        - name: catalog-api
+    19	          image: catalog-api:3.1.0
+    20	          imagePullPolicy: IfNotPresent
+    21	          ports:
+    22	            - name: http
+    23	              containerPort: 8080
+    24	          env:
+    25	            - name: APP_VERSION
+    26	              value: "3.1.0"
+    27	            - name: APP_ENV
+    28	              value: base
+
+[exit 0]
+
+===== nl -ba base/service.yaml =====
+
+$ nl -ba base/service.yaml
+     1	apiVersion: v1
+     2	kind: Service
+     3	metadata:
+     4	  name: catalog
+     5	spec:
+     6	  selector:
+     7	    app: catalog
+     8	  ports:
+     9	    - name: http
+    10	      port: 80
+    11	      targetPort: 8080
+
+[exit 0]
+
+===== kubectl kustomize base =====
+
+$ kubectl kustomize base
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  selector:
+    app: catalog
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: catalog
+  name: catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+      - env:
+        - name: APP_VERSION
+          value: 3.1.0
+        - name: APP_ENV
+          value: base
+        image: catalog-api:3.1.0
+        imagePullPolicy: IfNotPresent
+        name: catalog-api
+        ports:
+        - containerPort: 8080
+          name: http
+
+[exit 0]
+
+===== nl -ba overlays/dev/kustomization.yaml =====
+
+$ nl -ba overlays/dev/kustomization.yaml
+     1	apiVersion: kustomize.config.k8s.io/v1beta1
+     2	kind: Kustomization
+     3	namespace: kustomize-lab
+     4	namePrefix: dev-
+     5	resources:
+     6	  - ../../base
+     7	labels:
+     8	  - pairs:
+     9	      env: dev
+    10	    includeSelectors: true
+    11	replicas:
+    12	  - name: catalog
+    13	    count: 1
+    14	patches:
+    15	  - path: env-patch.yaml
+
+[exit 0]
+
+===== nl -ba overlays/dev/env-patch.yaml =====
+
+$ nl -ba overlays/dev/env-patch.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog
+     5	spec:
+     6	  template:
+     7	    spec:
+     8	      containers:
+     9	        - name: catalog-api
+    10	          env:
+    11	            - name: APP_VERSION
+    12	              value: "3.1.0"
+    13	            - name: APP_ENV
+    14	              value: dev
+
+[exit 0]
+
+===== kubectl kustomize overlays/dev =====
+
+$ kubectl kustomize overlays/dev
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    env: dev
+  name: dev-catalog
+  namespace: kustomize-lab
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  selector:
+    app: catalog
+    env: dev
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: catalog
+    env: dev
+  name: dev-catalog
+  namespace: kustomize-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog
+      env: dev
+  template:
+    metadata:
+      labels:
+        app: catalog
+        env: dev
+    spec:
+      containers:
+      - env:
+        - name: APP_VERSION
+          value: 3.1.0
+        - name: APP_ENV
+          value: dev
+        image: catalog-api:3.1.0
+        imagePullPolicy: IfNotPresent
+        name: catalog-api
+        ports:
+        - containerPort: 8080
+          name: http
+
+[exit 0]
+
+===== nl -ba overlays/staging/kustomization.yaml =====
+
+$ nl -ba overlays/staging/kustomization.yaml
+     1	apiVersion: kustomize.config.k8s.io/v1beta1
+     2	kind: Kustomization
+     3	namespace: kustomize-lab
+     4	namePrefix: staging-
+     5	resources:
+     6	  - ../../base
+     7	labels:
+     8	  - pairs:
+     9	      env: staging
+    10	    includeSelectors: true
+    11	replicas:
+    12	  - name: catalog
+    13	    count: 2
+    14	images:
+    15	  - name: catalog-api
+    16	    newTag: "3.2.0"
+    17	patches:
+    18	  - path: env-patch.yaml
+
+[exit 0]
+
+===== nl -ba overlays/staging/env-patch.yaml =====
+
+$ nl -ba overlays/staging/env-patch.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog
+     5	spec:
+     6	  template:
+     7	    spec:
+     8	      containers:
+     9	        - name: catalog-api
+    10	          env:
+    11	            - name: APP_VERSION
+    12	              value: "3.2.0"
+    13	            - name: APP_ENV
+    14	              value: staging
+
+[exit 0]
+
+===== kubectl kustomize overlays/staging =====
+
+$ kubectl kustomize overlays/staging
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    env: staging
+  name: staging-catalog
+  namespace: kustomize-lab
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  selector:
+    app: catalog
+    env: staging
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: catalog
+    env: staging
+  name: staging-catalog
+  namespace: kustomize-lab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+      env: staging
+  template:
+    metadata:
+      labels:
+        app: catalog
+        env: staging
+    spec:
+      containers:
+      - env:
+        - name: APP_VERSION
+          value: 3.2.0
+        - name: APP_ENV
+          value: staging
+        image: catalog-api:3.2.0
+        imagePullPolicy: IfNotPresent
+        name: catalog-api
+        ports:
+        - containerPort: 8080
+          name: http
+
+[exit 0]
+
+===== nl -ba overlays/production/kustomization.yaml =====
+
+$ nl -ba overlays/production/kustomization.yaml
+     1	apiVersion: kustomize.config.k8s.io/v1beta1
+     2	kind: Kustomization
+     3	namespace: kustomize-lab
+     4	namePrefix: prod-
+     5	resources:
+     6	  - ../../base
+     7	labels:
+     8	  - pairs:
+     9	      env: production
+    10	    includeSelectors: true
+    11	replicas:
+    12	  - name: catalog
+    13	    count: 3
+    14	images:
+    15	  - name: catalog-api
+    16	    newTag: "3.2.0"
+    17	patches:
+    18	  - path: env-patch.yaml
+
+[exit 0]
+
+===== nl -ba overlays/production/env-patch.yaml =====
+
+$ nl -ba overlays/production/env-patch.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog
+     5	spec:
+     6	  template:
+     7	    spec:
+     8	      containers:
+     9	        - name: catalog-api
+    10	          env:
+    11	            - name: APP_VERSION
+    12	              value: "3.2.0"
+    13	            - name: APP_ENV
+    14	              value: production
+
+[exit 0]
+
+===== kubectl kustomize overlays/production =====
+
+$ kubectl kustomize overlays/production
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    env: production
+  name: prod-catalog
+  namespace: kustomize-lab
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  selector:
+    app: catalog
+    env: production
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: catalog
+    env: production
+  name: prod-catalog
+  namespace: kustomize-lab
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: catalog
+      env: production
+  template:
+    metadata:
+      labels:
+        app: catalog
+        env: production
+    spec:
+      containers:
+      - env:
+        - name: APP_VERSION
+          value: 3.2.0
+        - name: APP_ENV
+          value: production
+        image: catalog-api:3.2.0
+        imagePullPolicy: IfNotPresent
+        name: catalog-api
+        ports:
+        - containerPort: 8080
+          name: http
+
+[exit 0]
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/kustomize-lab created
+
+[exit 0]
+
+===== kubectl apply -k overlays/dev =====
+
+$ kubectl apply -k overlays/dev
+service/dev-catalog created
+deployment.apps/dev-catalog created
+
+[exit 0]
+
+===== kubectl apply -k overlays/staging =====
+
+$ kubectl apply -k overlays/staging
+service/staging-catalog created
+deployment.apps/staging-catalog created
+
+[exit 0]
+
+===== kubectl apply -k overlays/production =====
+
+$ kubectl apply -k overlays/production
+service/prod-catalog created
+deployment.apps/prod-catalog created
+
+[exit 0]
+
+===== kubectl rollout status deployment/dev-catalog -n kustomize-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/dev-catalog -n kustomize-lab --timeout=90s
+Waiting for deployment "dev-catalog" rollout to finish: 0 of 1 updated replicas are available...
+deployment "dev-catalog" successfully rolled out
+
+[exit 0]
+
+===== kubectl rollout status deployment/staging-catalog -n kustomize-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/staging-catalog -n kustomize-lab --timeout=90s
+Waiting for deployment "staging-catalog" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "staging-catalog" rollout to finish: 1 of 2 updated replicas are available...
+deployment "staging-catalog" successfully rolled out
+
+[exit 0]
+
+===== kubectl rollout status deployment/prod-catalog -n kustomize-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/prod-catalog -n kustomize-lab --timeout=90s
+Waiting for deployment "prod-catalog" rollout to finish: 0 of 3 updated replicas are available...
+Waiting for deployment "prod-catalog" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "prod-catalog" rollout to finish: 2 of 3 updated replicas are available...
+deployment "prod-catalog" successfully rolled out
+
+[exit 0]
+
+===== kubectl apply -f client.yaml =====
+
+$ kubectl apply -f client.yaml
+pod/kustomize-client created
+
+[exit 0]
+
+===== kubectl get deploy,svc,pods -n kustomize-lab --show-labels =====
+
+$ kubectl get deploy,svc,pods -n kustomize-lab --show-labels
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE   LABELS
+deployment.apps/dev-catalog       1/1     1            1           1s    app=catalog,env=dev
+deployment.apps/prod-catalog      3/3     3            3           0s    app=catalog,env=production
+deployment.apps/staging-catalog   2/2     2            2           1s    app=catalog,env=staging
+
+NAME                      TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE   LABELS
+service/dev-catalog       ClusterIP   10.96.115.121   <none>        80/TCP    1s    env=dev
+service/prod-catalog      ClusterIP   10.96.67.158    <none>        80/TCP    0s    env=production
+service/staging-catalog   ClusterIP   10.96.204.95    <none>        80/TCP    1s    env=staging
+
+NAME                                 READY   STATUS              RESTARTS   AGE   LABELS
+pod/dev-catalog-655d5d6647-dkhqz     1/1     Running             0          1s    app=catalog,env=dev,pod-template-hash=655d5d6647
+pod/kustomize-client                 0/1     ContainerCreating   0          0s    <none>
+pod/prod-catalog-7c48c9f89c-kw778    1/1     Running             0          0s    app=catalog,env=production,pod-template-hash=7c48c9f89c
+pod/prod-catalog-7c48c9f89c-mf8v6    1/1     Running             0          0s    app=catalog,env=production,pod-template-hash=7c48c9f89c
+pod/prod-catalog-7c48c9f89c-qcjn4    1/1     Running             0          0s    app=catalog,env=production,pod-template-hash=7c48c9f89c
+pod/staging-catalog-965d6d97-shwkw   1/1     Running             0          1s    app=catalog,env=staging,pod-template-hash=965d6d97
+pod/staging-catalog-965d6d97-wl9cr   1/1     Running             0          1s    app=catalog,env=staging,pod-template-hash=965d6d97
+
+[exit 0]
+
+===== kubectl get endpointslice -n kustomize-lab =====
+
+$ kubectl get endpointslice -n kustomize-lab
+NAME                    ADDRESSTYPE   PORTS   ENDPOINTS                                AGE
+dev-catalog-zdpnv       IPv4          8080    10.244.0.99                              1s
+prod-catalog-m454l      IPv4          8080    10.244.0.104,10.244.0.103,10.244.0.102   0s
+staging-catalog-8hxdk   IPv4          8080    10.244.0.101,10.244.0.100                1s
+
+[exit 0]
+
+===== kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://dev-catalog; echo =====
+
+$ kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://dev-catalog; echo
+
+error: unable to upgrade connection: container not found ("client")
+[exit 0]
+
+===== kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://staging-catalog; echo =====
+
+$ kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://staging-catalog; echo
+
+error: unable to upgrade connection: container not found ("client")
+[exit 0]
+
+===== kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://prod-catalog; echo =====
+
+$ kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://prod-catalog; echo
+
+error: unable to upgrade connection: container not found ("client")
+[exit 0]
+
+
+===== retry after client Ready =====
+NAME               READY   STATUS    RESTARTS   AGE
+kustomize-client   1/1     Running   0          12s
+== dev-catalog ==
+{"service": "catalog-api", "version": "3.1.0", "host": "dev-catalog-655d5d6647-dkhqz", "items": 3}
+== staging-catalog ==
+{"service": "catalog-api", "version": "3.2.0", "host": "staging-catalog-965d6d97-shwkw", "items": 3}
+== prod-catalog ==
+{"service": "catalog-api", "version": "3.2.0", "host": "prod-catalog-7c48c9f89c-mf8v6", "items": 3}

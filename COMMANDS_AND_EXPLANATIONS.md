@@ -2710,3 +2710,100 @@ kubectl apply -f route-green.yaml && sleep 3
 The Gateway weight, not the replica count, decides this split. Weight 80 and weight 20 keep both versions in the path, which is a canary. A sample of twenty requests shows both versions, and the exact counts can differ from the weights. When the new version is healthy, weight 100 on catalog-green completes the release, and the next requests all return version 3.2.0.
 
 A blue/green release changes who is live by changing one Service selector. A canary keeps both versions available and moves only a share of the traffic. Read the version in the response before you call either release complete.
+
+## Lesson 61 Kustomize: Bases, Overlays and Patches for Dev, Staging and Production
+
+Lesson 61 uses the fluency kind cluster and /tmp/l31-kubeconfig. Namespace kustomize-lab. One base defines Deployment catalog and Service catalog. Three overlays reuse that base and change the name, labels, replica count, image tag, and APP_ENV.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-11/lesson-61
+ls -la
+ls -la base
+nl -ba base/kustomization.yaml
+# resources: deployment.yaml, service.yaml
+nl -ba base/deployment.yaml
+# replicas: 1, image catalog-api:3.1.0, APP_ENV base
+nl -ba base/service.yaml
+# selector app: catalog, port 80, targetPort 8080
+kubectl kustomize base
+# name catalog, replicas 1, image catalog-api:3.1.0, APP_ENV base
+```
+
+The base is the shared starting point. `kubectl kustomize` renders it without applying anything, so you can read the objects before a cluster change. The Deployment is named `catalog`, it asks for 1 replica, and the container image is `catalog-api:3.1.0`.
+
+### Build the dev overlay
+
+```bash
+nl -ba overlays/dev/kustomization.yaml
+# namespace kustomize-lab, namePrefix dev-, resources ../../base
+# labels env=dev, includeSelectors true, replicas catalog count 1
+nl -ba overlays/dev/env-patch.yaml
+# APP_VERSION 3.1.0, APP_ENV dev
+kubectl kustomize overlays/dev
+# dev-catalog, namespace kustomize-lab, replicas 1, image catalog-api:3.1.0, APP_ENV dev
+```
+
+An overlay points at the base and then changes only what that environment needs. `namePrefix: dev-` renames `catalog` to `dev-catalog`. `includeSelectors: true` adds `env=dev` to the Service selector and the Pod template selector, not only to metadata. Without that, every environment Service would still select `app=catalog` and could reach the other environments. The patch changes `APP_ENV` from `base` to `dev` and keeps version 3.1.0.
+
+### Patch the staging overlay
+
+```bash
+nl -ba overlays/staging/kustomization.yaml
+# namePrefix staging-, replicas catalog count 2
+# images: catalog-api newTag 3.2.0
+nl -ba overlays/staging/env-patch.yaml
+# APP_VERSION 3.2.0, APP_ENV staging
+kubectl kustomize overlays/staging
+# staging-catalog, replicas 2, image catalog-api:3.2.0, APP_ENV staging
+```
+
+Staging keeps the same base and changes three things: the prefix becomes `staging-`, the replica count becomes 2, and the image tag becomes 3.2.0. The patch sets `APP_VERSION` to 3.2.0 and `APP_ENV` to staging, so the process reports the same version the image tag names. Render the overlay before you apply it, and compare the replica count and image with the file you intended.
+
+### Patch the production overlay
+
+```bash
+nl -ba overlays/production/kustomization.yaml
+# namePrefix prod-, replicas catalog count 3
+# images: catalog-api newTag 3.2.0
+nl -ba overlays/production/env-patch.yaml
+# APP_VERSION 3.2.0, APP_ENV production
+kubectl kustomize overlays/production
+# prod-catalog, replicas 3, image catalog-api:3.2.0, APP_ENV production
+```
+
+Production uses prefix `prod-` and 3 replicas. It uses the same image tag as staging, 3.2.0, and the patch sets `APP_ENV` to production. The base files stay unchanged. Each overlay is a small difference on top of one shared definition.
+
+### Apply the three overlays
+
+```bash
+kubectl apply -f namespace.yaml
+kubectl apply -k overlays/dev
+kubectl apply -k overlays/staging
+kubectl apply -k overlays/production
+kubectl rollout status deployment/dev-catalog -n kustomize-lab --timeout=90s
+kubectl rollout status deployment/staging-catalog -n kustomize-lab --timeout=90s
+kubectl rollout status deployment/prod-catalog -n kustomize-lab --timeout=90s
+kubectl apply -f client.yaml
+kubectl get deploy,svc,pods -n kustomize-lab --show-labels
+# dev-catalog 1/1, staging-catalog 2/2, prod-catalog 3/3
+```
+
+`kubectl apply -k` builds the overlay and applies the result. The prefixes keep the three Deployments and Services apart inside one namespace. Wait for each rollout before you read the replica counts. The live counts match the overlays: 1 for dev, 2 for staging, and 3 for production. The labels show `env=dev`, `env=staging`, and `env=production`.
+
+### Check each environment
+
+```bash
+kubectl get endpointslice -n kustomize-lab
+# dev-catalog: one address
+# staging-catalog: two addresses
+# prod-catalog: three addresses
+kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://dev-catalog; echo
+# {"service": "catalog-api", "version": "3.1.0", "host": "dev-catalog-...", "items": 3}
+kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://staging-catalog; echo
+# {"service": "catalog-api", "version": "3.2.0", "host": "staging-catalog-...", "items": 3}
+kubectl exec -n kustomize-lab kustomize-client -- wget -qO- http://prod-catalog; echo
+# {"service": "catalog-api", "version": "3.2.0", "host": "prod-catalog-...", "items": 3}
+```
+
+The EndpointSlice counts match the replica settings because each Service selector includes its own `env` label. The dev response is version 3.1.0 and the host name starts with `dev-catalog`. Staging and production both return version 3.2.0, and each host name starts with that environment's prefix. Read the rendered overlay, then the live replica count and the response, before you call an environment ready.
