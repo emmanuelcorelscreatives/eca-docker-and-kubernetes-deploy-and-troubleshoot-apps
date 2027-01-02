@@ -1,0 +1,311 @@
+Lesson 58 ground truth
+Captured: 2027-01-01T23:57:08.045528+00:00
+Cluster: fluency, kubeconfig /tmp/l31-kubeconfig
+
+===== kubectl apply -f namespace.yaml =====
+
+$ kubectl apply -f namespace.yaml
+namespace/rollback-lab created
+[exit 0]
+
+===== nl -ba deploy-rollout.yaml =====
+
+$ nl -ba deploy-rollout.yaml
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog-rollout
+     5	  namespace: rollback-lab
+     6	  annotations:
+     7	    kubernetes.io/change-cause: "Initial release catalog-api 3.1.0"
+     8	spec:
+     9	  replicas: 2
+    10	  revisionHistoryLimit: 5
+    11	  progressDeadlineSeconds: 30
+    12	  selector:
+    13	    matchLabels:
+    14	      app: catalog-rollout
+    15	  template:
+    16	    metadata:
+    17	      labels:
+    18	        app: catalog-rollout
+    19	    spec:
+    20	      containers:
+    21	        - name: catalog-api
+    22	          image: catalog-api:3.1.0
+    23	          imagePullPolicy: IfNotPresent
+    24	          ports:
+    25	            - containerPort: 8080
+[exit 0]
+
+===== kubectl apply -f deploy-rollout.yaml =====
+
+$ kubectl apply -f deploy-rollout.yaml
+deployment.apps/catalog-rollout created
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+Waiting for deployment "catalog-rollout" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 of 2 updated replicas are available...
+deployment "catalog-rollout" successfully rolled out
+[exit 0]
+
+===== kubectl get deploy,rs,pods -n rollback-lab -o wide =====
+
+$ kubectl get deploy,rs,pods -n rollback-lab -o wide
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS    IMAGES              SELECTOR
+deployment.apps/catalog-rollout   2/2     2            2           1s    catalog-api   catalog-api:3.1.0   app=catalog-rollout
+
+NAME                                         DESIRED   CURRENT   READY   AGE   CONTAINERS    IMAGES              SELECTOR
+replicaset.apps/catalog-rollout-7b98b99c6d   2         2         2       1s    catalog-api   catalog-api:3.1.0   app=catalog-rollout,pod-template-hash=7b98b99c6d
+
+NAME                                   READY   STATUS    RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+pod/catalog-rollout-7b98b99c6d-fdcjf   1/1     Running   0          1s    10.244.0.208   fluency-control-plane   <none>           <none>
+pod/catalog-rollout-7b98b99c6d-h4n75   1/1     Running   0          1s    10.244.0.207   fluency-control-plane   <none>           <none>
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab
+deployment.apps/catalog-rollout 
+REVISION  CHANGE-CAUSE
+1         Initial release catalog-api 3.1.0
+
+[exit 0]
+
+===== kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Update catalog-api to 3.2.0"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:3.2.0"}]}}}}'  =====
+
+$ kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Update catalog-api to 3.2.0"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:3.2.0"}]}}}}' 
+deployment.apps/catalog-rollout patched
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog-rollout" successfully rolled out
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab
+deployment.apps/catalog-rollout 
+REVISION  CHANGE-CAUSE
+1         Initial release catalog-api 3.1.0
+2         Update catalog-api to 3.2.0
+
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=1 =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=1
+deployment.apps/catalog-rollout with revision #1
+Pod Template:
+  Labels:	app=catalog-rollout
+	pod-template-hash=7b98b99c6d
+  Annotations:	kubernetes.io/change-cause: Initial release catalog-api 3.1.0
+  Containers:
+   catalog-api:
+    Image:	catalog-api:3.1.0
+    Port:	8080/TCP
+    Host Port:	0/TCP
+    Environment:	<none>
+    Mounts:	<none>
+  Volumes:	<none>
+  Node-Selectors:	<none>
+  Tolerations:	<none>
+
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=2 =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=2
+deployment.apps/catalog-rollout with revision #2
+Pod Template:
+  Labels:	app=catalog-rollout
+	pod-template-hash=6dd56c4fd4
+  Annotations:	kubernetes.io/change-cause: Update catalog-api to 3.2.0
+  Containers:
+   catalog-api:
+    Image:	catalog-api:3.2.0
+    Port:	<none>
+    Host Port:	<none>
+    Environment:	<none>
+    Mounts:	<none>
+  Volumes:	<none>
+  Node-Selectors:	<none>
+  Tolerations:	<none>
+
+[exit 0]
+
+===== kubectl get rs -n rollback-lab =====
+
+$ kubectl get rs -n rollback-lab
+NAME                         DESIRED   CURRENT   READY   AGE
+catalog-rollout-6dd56c4fd4   2         2         2       1s
+catalog-rollout-7b98b99c6d   0         0         0       2s
+[exit 0]
+
+===== kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Broken image catalog-api 9.9.9"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:9.9.9"}]}}}}'  =====
+
+$ kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Broken image catalog-api 9.9.9"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:9.9.9"}]}}}}' 
+deployment.apps/catalog-rollout patched
+[exit 0]
+
+===== sleep 40 =====
+
+$ sleep 40
+[exit 0]
+
+===== kubectl get deploy,rs,pods -n rollback-lab =====
+
+$ kubectl get deploy,rs,pods -n rollback-lab
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/catalog-rollout   2/2     1            2           42s
+
+NAME                                         DESIRED   CURRENT   READY   AGE
+replicaset.apps/catalog-rollout-6dd56c4fd4   2         2         2       41s
+replicaset.apps/catalog-rollout-76d9dcb88d   1         1         0       40s
+replicaset.apps/catalog-rollout-7b98b99c6d   0         0         0       42s
+
+NAME                                   READY   STATUS         RESTARTS   AGE
+pod/catalog-rollout-6dd56c4fd4-d27d6   1/1     Running        0          41s
+pod/catalog-rollout-6dd56c4fd4-vctqw   1/1     Running        0          41s
+pod/catalog-rollout-76d9dcb88d-rl5s5   0/1     ErrImagePull   0          40s
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=8s || true =====
+
+$ kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=8s || true
+error: deployment "catalog-rollout" exceeded its progress deadline
+[exit 0]
+
+===== kubectl describe deployment catalog-rollout -n rollback-lab | sed -n '/Conditions:/,$p' =====
+
+$ kubectl describe deployment catalog-rollout -n rollback-lab | sed -n '/Conditions:/,$p'
+Conditions:
+  Type           Status  Reason
+  ----           ------  ------
+  Available      True    MinimumReplicasAvailable
+  Progressing    False   ProgressDeadlineExceeded
+OldReplicaSets:  catalog-rollout-7b98b99c6d (0/0 replicas created), catalog-rollout-6dd56c4fd4 (2/2 replicas created)
+NewReplicaSet:   catalog-rollout-76d9dcb88d (1/1 replicas created)
+Events:
+  Type    Reason             Age   From                   Message
+  ----    ------             ----  ----                   -------
+  Normal  ScalingReplicaSet  42s   deployment-controller  Scaled up replica set catalog-rollout-7b98b99c6d from 0 to 2
+  Normal  ScalingReplicaSet  41s   deployment-controller  Scaled up replica set catalog-rollout-6dd56c4fd4 from 0 to 1
+  Normal  ScalingReplicaSet  41s   deployment-controller  Scaled down replica set catalog-rollout-7b98b99c6d from 2 to 1
+  Normal  ScalingReplicaSet  41s   deployment-controller  Scaled up replica set catalog-rollout-6dd56c4fd4 from 1 to 2
+  Normal  ScalingReplicaSet  40s   deployment-controller  Scaled down replica set catalog-rollout-7b98b99c6d from 1 to 0
+  Normal  ScalingReplicaSet  40s   deployment-controller  Scaled up replica set catalog-rollout-76d9dcb88d from 0 to 1
+[exit 0]
+
+===== POD=$(kubectl get pods -n rollback-lab -o json | python3 -c 'import json,sys; items=json.load(sys.stdin)["items"]; print(next(i["metadata"]["name"] for i in items if i["status"].get("phase")!="Running" and not i["metadata"].get("deletionTimestamp")))'); kubectl describe pod "$POD" -n rollback-lab | sed -n '/^Status:/p;/^Events:/,$p' =====
+
+$ POD=$(kubectl get pods -n rollback-lab -o json | python3 -c 'import json,sys; items=json.load(sys.stdin)["items"]; print(next(i["metadata"]["name"] for i in items if i["status"].get("phase")!="Running" and not i["metadata"].get("deletionTimestamp")))'); kubectl describe pod "$POD" -n rollback-lab | sed -n '/^Status:/p;/^Events:/,$p'
+Status:           Pending
+Events:
+  Type     Reason     Age   From               Message
+  ----     ------     ----  ----               -------
+  Normal   Scheduled  40s   default-scheduler  Successfully assigned rollback-lab/catalog-rollout-76d9dcb88d-rl5s5 to fluency-control-plane
+  Normal   Pulling    40s   kubelet            spec.containers{catalog-api}: Pulling image "catalog-api:9.9.9"
+  Warning  Failed     10s   kubelet            spec.containers{catalog-api}: Failed to pull image "catalog-api:9.9.9": rpc error: code = DeadlineExceeded desc = failed to pull and unpack image "docker.io/library/catalog-api:9.9.9": failed to resolve reference "docker.io/library/catalog-api:9.9.9": failed to do request: Head "https://registry-1.docker.io/v2/library/catalog-api/manifests/9.9.9": dial tcp 184.198.23.200:443: i/o timeout
+  Warning  Failed     10s   kubelet            spec.containers{catalog-api}: Error: ErrImagePull
+  Normal   BackOff    9s    kubelet            spec.containers{catalog-api}: Back-off pulling image "catalog-api:9.9.9"
+  Warning  Failed     9s    kubelet            spec.containers{catalog-api}: Error: ImagePullBackOff
+[exit 0]
+
+===== kubectl rollout undo deployment/catalog-rollout -n rollback-lab =====
+
+$ kubectl rollout undo deployment/catalog-rollout -n rollback-lab
+Warning: resource deployments/catalog-rollout was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/catalog-rollout rolled back
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+deployment "catalog-rollout" successfully rolled out
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab
+deployment.apps/catalog-rollout 
+REVISION  CHANGE-CAUSE
+1         Initial release catalog-api 3.1.0
+3         Broken image catalog-api 9.9.9
+4         Update catalog-api to 3.2.0
+
+[exit 0]
+
+===== kubectl get deploy,rs,pods -n rollback-lab -o wide =====
+
+$ kubectl get deploy,rs,pods -n rollback-lab -o wide
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS    IMAGES              SELECTOR
+deployment.apps/catalog-rollout   2/2     2            2           43s   catalog-api   catalog-api:3.2.0   app=catalog-rollout
+
+NAME                                         DESIRED   CURRENT   READY   AGE   CONTAINERS    IMAGES              SELECTOR
+replicaset.apps/catalog-rollout-6dd56c4fd4   2         2         2       42s   catalog-api   catalog-api:3.2.0   app=catalog-rollout,pod-template-hash=6dd56c4fd4
+replicaset.apps/catalog-rollout-76d9dcb88d   0         0         0       41s   catalog-api   catalog-api:9.9.9   app=catalog-rollout,pod-template-hash=76d9dcb88d
+replicaset.apps/catalog-rollout-7b98b99c6d   0         0         0       43s   catalog-api   catalog-api:3.1.0   app=catalog-rollout,pod-template-hash=7b98b99c6d
+
+NAME                                   READY   STATUS        RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+pod/catalog-rollout-6dd56c4fd4-d27d6   1/1     Running       0          42s   10.244.0.209   fluency-control-plane   <none>           <none>
+pod/catalog-rollout-6dd56c4fd4-vctqw   1/1     Running       0          42s   10.244.0.210   fluency-control-plane   <none>           <none>
+pod/catalog-rollout-76d9dcb88d-rl5s5   0/1     Terminating   0          41s   10.244.0.211   fluency-control-plane   <none>           <none>
+[exit 0]
+
+===== kubectl rollout undo deployment/catalog-rollout -n rollback-lab --to-revision=1 =====
+
+$ kubectl rollout undo deployment/catalog-rollout -n rollback-lab --to-revision=1
+Warning: resource deployments/catalog-rollout was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/catalog-rollout rolled back
+[exit 0]
+
+===== kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s =====
+
+$ kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 out of 2 new replicas have been updated...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "catalog-rollout" rollout to finish: 1 old replicas are pending termination...
+deployment "catalog-rollout" successfully rolled out
+[exit 0]
+
+===== kubectl rollout history deployment/catalog-rollout -n rollback-lab =====
+
+$ kubectl rollout history deployment/catalog-rollout -n rollback-lab
+deployment.apps/catalog-rollout 
+REVISION  CHANGE-CAUSE
+3         Broken image catalog-api 9.9.9
+4         Update catalog-api to 3.2.0
+5         Initial release catalog-api 3.1.0
+
+[exit 0]
+
+===== kubectl get deployment catalog-rollout -n rollback-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}' =====
+
+$ kubectl get deployment catalog-rollout -n rollback-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+catalog-api:3.1.0
+[exit 0]
+
+===== kubectl get pods -n rollback-lab -o wide =====
+
+$ kubectl get pods -n rollback-lab -o wide
+NAME                               READY   STATUS      RESTARTS   AGE   IP             NODE                    NOMINATED NODE   READINESS GATES
+catalog-rollout-6dd56c4fd4-d27d6   0/1     Completed   0          43s   10.244.0.209   fluency-control-plane   <none>           <none>
+catalog-rollout-7b98b99c6d-5sz7w   1/1     Running     0          1s    10.244.0.213   fluency-control-plane   <none>           <none>
+catalog-rollout-7b98b99c6d-stzq7   1/1     Running     0          1s    10.244.0.212   fluency-control-plane   <none>           <none>
+[exit 0]

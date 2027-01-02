@@ -2431,3 +2431,72 @@ kubectl describe pod catalog-gpu -n nodes-lab
 ```
 
 Scaling back to 1 replica removes the Pod from the second worker. The drain then succeeds. Stopping the container stands in for terminating the machine, and deleting the Node object removes that capacity from the scheduler. Cluster Autoscaler uses the same order: cordon, evict, remove the machine, delete the node. `pod-impossible.yaml` requires `accelerator: nvidia`. The remaining worker does not have that label, and the control plane has its taint, so the Pod stays Pending. Adding another ordinary worker would not help.
+
+## Lesson 58 Rollbacks and Rollout Failures: Rollout History, Undo and Stuck Deployments
+
+Lesson 58 uses the fluency kind cluster and `/tmp/l31-kubeconfig`. Namespace `rollback-lab`. The Deployment `catalog-rollout` starts on `catalog-api:3.1.0`.
+
+```bash
+export KUBECONFIG=/tmp/l31-kubeconfig
+cd stage-10/lesson-58
+kubectl apply -f namespace.yaml
+nl -ba deploy-rollout.yaml
+kubectl apply -f deploy-rollout.yaml
+kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+kubectl get deploy,rs,pods -n rollback-lab -o wide
+kubectl rollout history deployment/catalog-rollout -n rollback-lab
+# 1  Initial release catalog-api 3.1.0
+```
+
+`kubernetes.io/change-cause` records why a revision exists. `revisionHistoryLimit: 5` keeps old ReplicaSets for history and rollback. `progressDeadlineSeconds: 30` is shorter than the default of 600 seconds, so a stalled rollout is visible quickly.
+
+### Update the image and read the history
+
+```bash
+kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Update catalog-api to 3.2.0"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:3.2.0"}]}}}}'
+kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+kubectl rollout history deployment/catalog-rollout -n rollback-lab
+# 1  Initial release catalog-api 3.1.0
+# 2  Update catalog-api to 3.2.0
+kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=1
+# Image: catalog-api:3.1.0
+kubectl rollout history deployment/catalog-rollout -n rollback-lab --revision=2
+# Image: catalog-api:3.2.0
+kubectl get rs -n rollback-lab
+```
+
+The patch changes the change cause and the Pod template together. A Pod template change creates a new revision. The previous ReplicaSet stays at zero replicas so it can be restored.
+
+### A missing image leaves the rollout stuck
+
+```bash
+kubectl patch deployment catalog-rollout -n rollback-lab --type merge -p '{"metadata":{"annotations":{"kubernetes.io/change-cause":"Broken image catalog-api 9.9.9"}},"spec":{"template":{"spec":{"containers":[{"name":"catalog-api","image":"catalog-api:9.9.9"}]}}}}'
+kubectl get deploy,rs,pods -n rollback-lab
+# old Pods Running, new Pod ErrImagePull
+kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=45s
+# error: deployment "catalog-rollout" exceeded its progress deadline
+kubectl describe deployment catalog-rollout -n rollback-lab
+# Available True MinimumReplicasAvailable
+# Progressing False ProgressDeadlineExceeded
+```
+
+A rolling update does not remove a healthy old Pod until the new Pod is ready. The Deployment can stay available while the rollout is stuck. Describe the new Pod and read its events: the pull of `catalog-api:9.9.9` fails with `ErrImagePull`, then `ImagePullBackOff`.
+
+### Undo
+
+```bash
+kubectl rollout undo deployment/catalog-rollout -n rollback-lab
+kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+kubectl rollout history deployment/catalog-rollout -n rollback-lab
+# 1, 3, and 4; revision 4 is the restored catalog-api 3.2.0 release
+kubectl get deploy,rs,pods -n rollback-lab -o wide
+# image catalog-api:3.2.0
+kubectl rollout undo deployment/catalog-rollout -n rollback-lab --to-revision=1
+kubectl rollout status deployment/catalog-rollout -n rollback-lab --timeout=90s
+kubectl rollout history deployment/catalog-rollout -n rollback-lab
+# 5  Initial release catalog-api 3.1.0
+kubectl get deployment catalog-rollout -n rollback-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+# catalog-api:3.1.0
+```
+
+Undo copies an earlier Pod template back onto the Deployment and records it as a new revision. It does not delete the failed revision while `revisionHistoryLimit` still keeps it. A rollback is itself a rollout.
