@@ -1,0 +1,5 @@
+replicaCount: 1
+image:
+  repository: catalog-api
+  tag: "9.9.9"
+  pullPolicy: IfNotPresent

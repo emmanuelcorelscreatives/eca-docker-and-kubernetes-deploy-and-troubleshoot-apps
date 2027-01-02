@@ -1,0 +1,9 @@
+apiVersion: academy.example/v1
+kind: DrillItem
+metadata:
+  name: catalog-item
+  namespace: drill66-lab
+  finalizers:
+    - academy.example/hold
+spec:
+  note: held by a finalizer

@@ -1,0 +1,103 @@
+Lesson 66 ground truth
+
+===== ls -la =====
+total 44
+drwxr-xr-x 7 box box 4096 Jan  2 06:06 .
+drwxr-xr-x 7 box box 4096 Jan  2 06:07 ..
+-rw-r--r-- 1 box box   91 Jan  2 06:06 bad-upgrade-values.yaml
+drwxr-xr-x 2 box box 4096 Jan  2 02:07 base
+drwxr-xr-x 4 box box 4096 Jan  2 04:02 catalog
+drwxr-xr-x 2 box box 4096 Jan  2 06:07 challenge
+-rw-r--r-- 1 box box  178 Jan  2 06:06 drillitem.yaml
+-rw-r--r-- 1 box box   61 Jan  2 06:06 namespace.yaml
+drwxr-xr-x 5 box box 4096 Jan  2 02:07 overlays
+drwxr-xr-x 2 box box 4096 Jan  2 06:11 solution
+-rw-r--r-- 1 box box  513 Jan  2 06:06 stuck-crd.yaml
+
+===== cat challenge/README.md =====
+# Lesson 66 challenge
+
+Namespace: drill66-lab.
+
+1. The Helm release catalog has a failed upgrade. Find the failed revision, the image that cannot be pulled, and roll the release back to the last deployed revision.
+2. The dev overlay applies, but Deployment dev-catalog is not available. Find the extra container added by the patch and correct the container name.
+3. CustomResourceDefinition drillitems.academy.example stays Terminating. Find the custom resource and the finalizer that holds it, then let the deletion finish.
+
+===== helm list -n drill66-lab =====
+NAME   	NAMESPACE  	REVISION	UPDATED                                	STATUS	CHART        	APP VERSION
+catalog	drill66-lab	2       	2027-01-02 06:12:29.376720857 +0000 UTC	failed	catalog-0.1.0	3.1.0      
+
+===== helm history catalog -n drill66-lab =====
+REVISION	UPDATED                 	STATUS  	CHART        	APP VERSION	DESCRIPTION                                                                                                                     
+1       	Sat Jan  2 06:12:28 2027	deployed	catalog-0.1.0	3.1.0      	Install complete                                                                                                                
+2       	Sat Jan  2 06:12:29 2027	failed  	catalog-0.1.0	3.1.0      	Upgrade "catalog" failed: resource Deployment/drill66-lab/catalog not ready. status: InProgress, message: Pending termination...
+
+===== helm get values catalog -n drill66-lab --revision 2 =====
+USER-SUPPLIED VALUES:
+image:
+  pullPolicy: IfNotPresent
+  repository: catalog-api
+  tag: 9.9.9
+replicaCount: 1
+
+===== kubectl get pods -n drill66-lab =====
+NAME                         READY   STATUS         RESTARTS      AGE
+catalog-5dbfcdcfcc-dm97c     1/1     Running        0             36s
+catalog-6866d79786-nnrz8     0/1     ErrImagePull   0             35s
+dev-catalog-79dc76b7-lblxs   2/2     Running        2 (13s ago)   15s
+
+===== kubectl get deploy -n drill66-lab =====
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE
+catalog       1/1     1            1           36s
+dev-catalog   1/1     1            1           15s
+
+===== nl overlays/dev/kustomization.yaml =====
+     1	apiVersion: kustomize.config.k8s.io/v1beta1
+     2	kind: Kustomization
+     3	namespace: drill66-lab
+     4	namePrefix: dev-
+     5	resources:
+     6	  - ../../base
+     7	labels:
+     8	  - pairs:
+     9	      env: dev
+    10	    includeSelectors: true
+    11	replicas:
+    12	  - name: catalog
+    13	    count: 1
+    14	patches:
+    15	  - path: env-patch.yaml
+    16	  - path: bad-patch.yaml
+
+===== nl overlays/dev/bad-patch.yaml =====
+     1	apiVersion: apps/v1
+     2	kind: Deployment
+     3	metadata:
+     4	  name: catalog
+     5	spec:
+     6	  template:
+     7	    spec:
+     8	      containers:
+     9	        - name: catalog-api-typo
+    10	          image: catalog-api:3.2.0
+
+===== containers =====
+catalog-api-typo catalog-api:3.2.0
+catalog-api catalog-api:3.1.0
+
+===== logs =====
+[pod/dev-catalog-79dc76b7-lblxs/catalog-api-typo] [catalog-api] v3.0.0 listening on 0.0.0.0:8080 host=dev-catalog-79dc76b7-lblxs
+[pod/dev-catalog-79dc76b7-lblxs/catalog-api] [catalog-api] v3.1.0 listening on 0.0.0.0:8080 host=dev-catalog-79dc76b7-lblxs
+[pod/dev-catalog-79dc76b7-lblxs/catalog-api] Traceback (most recent call last):
+
+===== crd =====
+NAME                         SCOPE        VERSIONS      CREATED AT
+drillitems.academy.example   Namespaced   v1(storage)   2027-01-02T06:12:49Z
+deletionTimestamp=2027-01-02T06:12:51Z
+finalizers=["academy.example/hold"] deletionTimestamp=2027-01-02T06:12:51Z
+
+===== bad pod image =====
+NAME                         READY       IMAGE
+catalog-5dbfcdcfcc-dm97c     true        catalog-api:3.1.0
+catalog-6866d79786-nnrz8     false       catalog-api:9.9.9
+dev-catalog-79dc76b7-lblxs   true,true   catalog-api:3.2.0,catalog-api:3.1.0

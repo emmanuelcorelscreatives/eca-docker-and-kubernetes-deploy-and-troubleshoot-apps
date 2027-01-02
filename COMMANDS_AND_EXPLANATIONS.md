@@ -3225,3 +3225,99 @@ pluto detect-api-resources
 ```
 
 The live objects use the replacement versions, so the cluster scan is clean. The removed files are still on disk, so a file scan can still find them. Check the manifests you are about to apply, and check the objects already stored in the cluster.
+
+## Lesson 66 Troubleshooting Drill: Failed Helm Upgrades, Bad Overlays and Stuck CRDs
+
+### Read the challenge and the broken baseline
+
+```bash
+ls -la
+cat challenge/README.md
+helm list -n drill66-lab
+# catalog revision 2 failed
+kubectl get deploy -n drill66-lab
+# catalog 1/1, dev-catalog 0/1
+kubectl get crd drillitems.academy.example
+# drillitems.academy.example is still present
+```
+
+Start with the challenge. The Helm release is failed, the dev Deployment is unavailable, and the CustomResourceDefinition is still listed after deletion was requested. Diagnose each failure before you apply a fix.
+
+### Diagnose the failed Helm upgrade
+
+```bash
+helm history catalog -n drill66-lab
+# revision 1 deployed, Install complete
+# revision 2 failed, upgrade failed because Deployment catalog was not ready
+helm get values catalog -n drill66-lab --revision 2
+# tag 9.9.9, replicaCount 1
+kubectl get pods -n drill66-lab
+kubectl describe pods -n drill66-lab -l app.kubernetes.io/instance=catalog
+# waiting Pod image catalog-api:9.9.9, Reason ImagePullBackOff
+# previous Pod stays Running on catalog-api:3.1.0
+```
+
+Revision 2 asked for image tag 9.9.9, which cannot be pulled. Helm waited for the new Pod to become ready and marked the upgrade failed. The previous Pod stayed Running, so the release still has a healthy replica from revision 1.
+
+### Roll back the failed Helm upgrade
+
+```bash
+cat solution/README.md
+helm rollback catalog 1 -n drill66-lab --wait --timeout 90s
+# Rollback was a success! Happy Helming!
+helm history catalog -n drill66-lab
+# revision 1 superseded, revision 2 failed, revision 3 deployed, Rollback to 1
+helm list -n drill66-lab
+# catalog revision 3 deployed
+kubectl get deploy catalog -n drill66-lab -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+# catalog-api:3.1.0
+```
+
+A rollback restores the earlier revision and records that restore as a new revision. Revision 3 is the rollback to revision 1, and Deployment catalog is back on catalog-api:3.1.0.
+
+### Diagnose the bad dev overlay
+
+```bash
+nl -ba overlays/dev/kustomization.yaml
+nl -ba overlays/dev/bad-patch.yaml
+# container name catalog-api-typo, image catalog-api:3.2.0
+kubectl get deploy dev-catalog -n drill66-lab -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{" "}{.image}{"\n"}{end}'
+# catalog-api-typo catalog-api:3.2.0
+# catalog-api catalog-api:3.1.0
+kubectl logs -n drill66-lab deploy/dev-catalog --all-containers --prefix --tail=20
+# catalog-api fails with OSError: [Errno 98] Address in use
+```
+
+The patch names the wrong container. Kubernetes matches containers by name, so the patch adds catalog-api-typo instead of changing catalog-api. Both containers try to listen on port 8080, and the original container fails because that port is already in use.
+
+### Fix the overlay from the solution and verify
+
+```bash
+nl -ba solution/fixed-patch.yaml
+# container name catalog-api, image catalog-api:3.2.0
+cp solution/fixed-patch.yaml overlays/dev/bad-patch.yaml
+kubectl apply -k overlays/dev
+kubectl get deploy dev-catalog -n drill66-lab -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{" "}{.image}{"\n"}{end}'
+# catalog-api catalog-api:3.2.0
+kubectl get deploy,pods -n drill66-lab
+# dev-catalog 1/1, new Pod 1/1 Running
+```
+
+The solution patch uses the real container name. The overlay then changes the image instead of adding a second container, and dev-catalog becomes available.
+
+### Diagnose and release the stuck CRD
+
+```bash
+kubectl get crd drillitems.academy.example
+kubectl get crd drillitems.academy.example -o jsonpath='deletionTimestamp={.metadata.deletionTimestamp}{"\n"}'
+kubectl get drillitems -n drill66-lab
+kubectl get drillitem catalog-item -n drill66-lab -o jsonpath='finalizers={.metadata.finalizers}{"\n"}'
+# finalizers=["academy.example/hold"]
+kubectl patch drillitem catalog-item -n drill66-lab --type=json -p '[{"op":"remove","path":"/metadata/finalizers"}]'
+kubectl get crd drillitems.academy.example
+# not found
+kubectl get drillitems -n drill66-lab
+# the server could not find the requested resource
+```
+
+The CRD is marked for deletion, but DrillItem catalog-item still has finalizer academy.example/hold. That finalizer holds the custom resource, so the CRD stays terminating. Removing the finalizer lets the custom resource go, and the CRD deletion finishes.
