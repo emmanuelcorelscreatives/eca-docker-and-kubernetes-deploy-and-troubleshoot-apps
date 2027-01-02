@@ -3658,3 +3658,47 @@ Workers always run `kubeadm upgrade node` (never `upgrade apply`), followed by d
   nl -ba ./lab/kubeadm-ha-external-etcd.yaml
   ```
   Brings `ha-cp1` back to 3/3 etcd health and HAProxy rotation, and compares `etcd.local` (stacked) against `etcd.external.endpoints` + mTLS paths for dedicated external etcd clusters.
+
+---
+
+## Lesson 73: Extension Interfaces: CRI, CNI and CSI, and How Plugins Attach to Kubernetes
+
+### Commands Used in This Lesson
+
+1. **Inspect kubelet CRI configuration and containerd Unix gRPC socket**
+   ```bash
+   grep -E "containerRuntimeEndpoint|cgroupDriver" /var/lib/kubelet/config.yaml
+   ls -la /run/containerd/containerd.sock && /usr/local/bin/containerd --version
+   ```
+   - **Why:** Verifies that `kubelet` speaks CRI over `unix:///run/containerd/containerd.sock` with `cgroupDriver: systemd` to `containerd v2.4.4`.
+
+2. **Inspect containerd namespaces, pause sandboxes, runc shims, and cached images**
+   ```bash
+   /usr/local/bin/ctr namespaces list
+   /usr/local/bin/ctr -n k8s.io containers list | head -14
+   /usr/local/bin/ctr -n k8s.io images list -q | head -10
+   ```
+   - **Why:** Shows Kubernetes workloads isolated in the `k8s.io` namespace, each Pod backed by a `pause:3.10.2` sandbox container and `io.containerd.runc.v2` shim.
+
+3. **Inspect CNI plugin chain configuration and executable binaries**
+   ```bash
+   ls -la /etc/cni/net.d/ && cat /etc/cni/net.d/10-flannel.conflist
+   ls -la /opt/cni/bin/
+   ```
+   - **Why:** Shows how the container runtime reads the first alphabetical config (`10-flannel.conflist`, `cniVersion: 1.0.0`) and executes binaries in `/opt/cni/bin/` (`flannel`, `bridge`, `host-local`, `loopback`, `portmap`, `bandwidth`).
+
+4. **Verify per-node PodCIDRs and host networking**
+   ```bash
+   kubectl get nodes -o custom-columns=NAME:.metadata.name,PODCIDR:.spec.podCIDR,RUNTIME:.status.nodeInfo.containerRuntimeVersion
+   ip -br link show && ip route show | head -12
+   ```
+   - **Why:** Confirms each node's non-overlapping PodCIDR slice and `containerd://2.4.4` runtime alongside host links and pod routes.
+
+5. **Inspect CSI cluster objects, storage API resources, and kubelet plugin sockets**
+   ```bash
+   kubectl get csinodes,csidrivers,storageclasses -A
+   kubectl get csinode ha-cp1 -o yaml
+   ls -la /var/lib/kubelet/plugins_registry/ /var/lib/kubelet/plugins/
+   kubectl api-resources --api-group=storage.k8s.io
+   ```
+   - **Why:** Shows how out-of-tree CSI drivers register with `kubelet` via `/var/lib/kubelet/plugins_registry/` and advertise capabilities through `CSINode`, `CSIDriver`, `StorageClass`, and `VolumeAttachment` objects.

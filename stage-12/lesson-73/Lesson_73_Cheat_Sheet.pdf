@@ -1,0 +1,76 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 3492 >>
+stream
+BT /F2 18 Tf 54 738.0 Td (Docker and Kubernetes 2027 - Stage 12, Lesson 73) Tj ET
+BT /F2 18 Tf 54 713.7 Td (Cheat Sheet) Tj ET
+BT /F1 12 Tf 54 683.4 Td (Extension Interfaces: CRI, CNI and CSI, and How Plugins Attach to Kubernetes) Tj ET
+BT /F1 12 Tf 54 667.2 Td (| Instructor: Emmanuel Corels) Tj ET
+BT /F1 11 Tf 54 643.0 Td (1. CRI ? CONTAINER RUNTIME INTERFACE \(kubelet <-> containerd via Unix gRPC\)) Tj ET
+BT /F1 11 Tf 54 628.1 Td (- Config: /var/lib/kubelet/config.yaml -> containerRuntimeEndpoint:) Tj ET
+BT /F1 11 Tf 54 613.3 Td (unix:///run/containerd/containerd.sock) Tj ET
+BT /F1 11 Tf 54 598.4 Td (   - Cgroup alignment: cgroupDriver: systemd on both kubelet and containerd) Tj ET
+BT /F1 11 Tf 54 583.6 Td (   - Inspect live runtime: /usr/local/bin/containerd --version \(v2.4.4\)) Tj ET
+BT /F1 11 Tf 54 568.7 Td (- Inspect workloads: ctr namespaces list \(k8s.io\) && ctr -n k8s.io containers list) Tj ET
+BT /F1 11 Tf 54 553.9 Td (   - Every Pod owns a pause:3.10.2 sandbox container + io.containerd.runc.v2 shims) Tj ET
+BT /F1 11 Tf 54 539.0 Td () Tj ET
+BT /F1 11 Tf 54 524.2 Td (2. CNI ? CONTAINER NETWORK INTERFACE \(runtime -> executable binaries\)) Tj ET
+BT /F1 11 Tf 54 509.3 Td (- Config directory: /etc/cni/net.d/ \(runtime reads first JSON/conflist) Tj ET
+BT /F1 11 Tf 54 494.5 Td (alphabetically\)) Tj ET
+BT /F1 11 Tf 54 479.6 Td (- Live Flannel conflist: 10-flannel.conflist \(cniVersion 1.0.0, flannel ->) Tj ET
+BT /F1 11 Tf 54 464.8 Td (bridge/host-local + portmap\)) Tj ET
+BT /F1 11 Tf 54 449.9 Td (- Plugin binaries: /opt/cni/bin/ \(flannel, bridge, host-local, loopback, portmap,) Tj ET
+BT /F1 11 Tf 54 435.1 Td (bandwidth, firewall\)) Tj ET
+BT /F1 11 Tf 54 420.2 Td (- Verify PodCIDRs: kubectl get nodes -o) Tj ET
+BT /F1 11 Tf 54 405.4 Td (custom-columns=NAME:.metadata.name,PODCIDR:.spec.podCIDR) Tj ET
+BT /F1 11 Tf 54 390.5 Td (   - Verify host links: ip -br link show && ip route show) Tj ET
+BT /F1 11 Tf 54 375.7 Td () Tj ET
+BT /F1 11 Tf 54 360.8 Td (3. CSI ? CONTAINER STORAGE INTERFACE \(out-of-tree Deployments & DaemonSets\)) Tj ET
+BT /F1 11 Tf 54 346.0 Td (   - API objects: kubectl api-resources --api-group=storage.k8s.io) Tj ET
+BT /F1 11 Tf 54 331.1 Td (     \(csidrivers, csinodes, csistoragecapacities, storageclasses, volumeattachments\)) Tj ET
+BT /F1 11 Tf 54 316.3 Td (   - Inspect cluster: kubectl get csinodes,csidrivers,storageclasses -A) Tj ET
+BT /F1 11 Tf 54 301.4 Td (- Kubelet plugin sockets: /var/lib/kubelet/plugins_registry/ and) Tj ET
+BT /F1 11 Tf 54 286.6 Td (/var/lib/kubelet/plugins/) Tj ET
+BT /F1 11 Tf 54 271.7 Td (- Controller sidecars: external-provisioner \(CreateVolume\), external-attacher) Tj ET
+BT /F1 11 Tf 54 256.9 Td (\(ControllerPublishVolume\)) Tj ET
+BT /F1 11 Tf 54 242.0 Td (- Node sidecar: node-driver-registrar -> kubelet calls NodeStageVolume &) Tj ET
+BT /F1 11 Tf 54 227.2 Td (NodePublishVolume) Tj ET
+BT /F1 11 Tf 54 212.3 Td () Tj ET
+BT /F1 11 Tf 54 197.5 Td (4. FAST TROUBLESHOOTING TRIAGE BY INTERFACE) Tj ET
+BT /F1 11 Tf 54 182.6 Td (- CRI: kubelet fails to start any pod / pull errors -> check containerd, socket,) Tj ET
+BT /F1 11 Tf 54 167.8 Td (cgroupDriver) Tj ET
+BT /F1 11 Tf 54 152.9 Td (- CNI: Node NotReady / ContainerCreating network errors -> check /etc/cni/net.d,) Tj ET
+BT /F1 11 Tf 54 138.1 Td (/opt/cni/bin, CNI logs) Tj ET
+BT /F1 11 Tf 54 123.2 Td (- CSI: Pod stuck mounting PVC -> check CSINode, VolumeAttachment, PVC events, CSI) Tj ET
+BT /F1 11 Tf 54 108.4 Td (controller/node logs) Tj ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000260 00000 n 
+0000000396 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+3940
+%%EOF
